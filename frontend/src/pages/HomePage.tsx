@@ -20,6 +20,7 @@ const EXIT_MS = 700;
 const VIDEO_FALLBACK_MS = 12_000;
 
 const BACKDROP = "/img/backgrounds/ckepi-que-hace-ckepi";
+const PORTRAIT_QUERY = "(orientation: portrait)";
 
 interface HomePageProps {
   onEnter: (target: "explore" | "app") => void;
@@ -40,9 +41,9 @@ export function HomePage({ onEnter }: HomePageProps) {
 
   // Decode the backdrop while the video plays, so the cross-fade never shows a blank frame.
   useEffect(() => {
-    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    const portrait = window.matchMedia(PORTRAIT_QUERY).matches;
     const img = new Image();
-    img.src = `${BACKDROP}-${mobile ? "mobile" : "desktop"}.webp`;
+    img.src = `${BACKDROP}-${portrait ? "mobile" : "desktop"}.webp`;
     img.decode().catch(() => undefined);
   }, []);
 
@@ -106,15 +107,18 @@ export function HomePage({ onEnter }: HomePageProps) {
         animate={showDoors ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.06 }}
         transition={{ duration: reduceMotion ? 0.2 : CROSSFADE_S, ease: "easeOut" }}
       >
+        {/* The worlds must stay whole on every screen: the tall art for portrait (phones, iPad
+            upright) and the 16:9 art for landscape, fitted rather than cropped when the screen
+            is narrower than 16:9 (iPad 4:3), so an iPad shows the same scene as a TV. */}
         <picture>
-          <source media="(max-width: 767px)" srcSet={`${BACKDROP}-mobile.webp`} type="image/webp" />
+          <source media={PORTRAIT_QUERY} srcSet={`${BACKDROP}-mobile.webp`} type="image/webp" />
           <img
             src={`${BACKDROP}-desktop.webp`}
             alt=""
             width={2560}
             height={1440}
             decoding="async"
-            className="h-full w-full object-cover object-top md:object-center"
+            className="h-full w-full object-cover object-top landscape:object-center [@media(orientation:landscape)_and_(max-aspect-ratio:16/9)]:object-contain [@media(orientation:landscape)_and_(max-aspect-ratio:16/9)]:object-top"
           />
         </picture>
       </motion.div>

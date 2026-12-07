@@ -4,6 +4,16 @@ const config: Config = {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
+    // The large-screen (TV) layout starts at 1024 px, so an iPad in landscape (1024–1366 px)
+    // shows the same arrangement as a TV or laptop. `xl` shares `lg`'s 1024 px on purpose; keep it
+    // in sync with LARGE_SCREEN_QUERY in src/hooks/useMediaQuery.ts.
+    screens: {
+      sm: "640px",
+      md: "768px",
+      lg: "1024px",
+      xl: "1024px",
+      "2xl": "1536px",
+    },
     extend: {
       fontFamily: {
         sans: ['"Public Sans Variable"', "system-ui", "sans-serif"],

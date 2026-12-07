@@ -32,7 +32,7 @@ import { MapSkeleton, PanelSkeleton } from "../components/ui/Skeleton";
 import { Toast, type ToastVariant } from "../components/ui/Toast";
 import { useAnalogAnalysis } from "../hooks/useAnalogAnalysis";
 import { useExplorerParams } from "../hooks/useExplorerParams";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { LARGE_SCREEN_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import type { MissionAiAnalysisResponse, ReadingMode, ThemeMode } from "../types/analog";
 import { readExplorerParams, type ExplorerTab } from "../utils/explorerParams";
 
@@ -97,7 +97,7 @@ export function ExplorerPage({
     customMinSimilarity: params.customMinSimilarity,
   });
 
-  const isDesktop = useMediaQuery("(min-width: 1280px)");
+  const isDesktop = useMediaQuery(LARGE_SCREEN_QUERY);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileMapTab, setMobileMapTab] = useState<MobileMapTab>("earth");
   const [copiedLink, setCopiedLink] = useState(false);
