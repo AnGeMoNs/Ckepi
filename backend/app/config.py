@@ -1,7 +1,11 @@
 """Application configuration and physical variable definitions."""
 
 from pathlib import Path
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Datasets shipped with the code (read-only on serverless hosts).
+BUNDLED_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 INDEPENDENT_VARIABLES: tuple[str, ...] = (
@@ -64,7 +68,9 @@ class Settings(BaseSettings):
 
     app_name: str = "Ckepi API"
     app_version: str = "0.1.0"
-    data_dir: Path = Path(__file__).resolve().parent / "data"
+    # Runtime data directory. When it differs from BUNDLED_DATA_DIR (a Railway volume, /tmp on
+    # Vercel Functions) the bundled datasets are copied into it at startup.
+    data_dir: Path = BUNDLED_DATA_DIR
     cors_origins: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -85,6 +91,15 @@ class Settings(BaseSettings):
     openrouter_app_name: str = "Ckepi Planetary Analogs"
     ai_rate_limit_per_min: int = 12
     ai_cache_ttl_hours: int = 168
+    # Free-tier hosting knobs (Railway Free 0.5 GB RAM, Vercel Hobby Functions).
+    # Precompute real-DEM terrain comparisons in a background thread at startup. Useful on an
+    # always-on server; on hosts that sleep or cold-start it only burns CPU on every wake-up.
+    warm_terrain_cache: bool = True
+    # Server-side cap on cells returned by one search/probe (a 12 000-cell search peaks ~450 MB).
+    max_search_limit: int = Field(default=12000, ge=1, le=12000)
+    # Budget for CPU-heavy endpoints (decompose, search, compare, tile proxy): per client and global.
+    heavy_rate_limit_per_min: int = Field(default=60, ge=1)
+    heavy_global_rate_limit_per_min: int = Field(default=600, ge=1)
 
 
 settings = Settings()

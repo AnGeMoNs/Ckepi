@@ -23,4 +23,7 @@ def isolated_data_store(tmp_path: Path, monkeypatch):
     # API contracts do not need startup prewarming. Real DEM tests exercise the
     # statistical engine directly; avoid recomputing six bootstraps per API test.
     monkeypatch.setattr(main, "warm_real_comparisons", lambda *_: None)
+    # The isolated store above is complete for API tests; do not copy the whole bundled
+    # app/data into it at startup (test_free_tier_hosting.py covers the seeding itself).
+    monkeypatch.setattr(main, "seed_data_dir_from_bundle", lambda *_: settings.data_dir)
     yield

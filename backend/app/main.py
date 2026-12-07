@@ -15,6 +15,7 @@ import duckdb
 import h3
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import Path as PathParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 import httpx
@@ -56,9 +57,14 @@ from app.etl.space_agencies_api import discover_space_agency_datasets
 from app.etl.seed_datasets import (
     ensure_datasets_built,
     load_cached_planetary_sites,
+    seed_data_dir_from_bundle,
     upsert_earth_cell,
 )
 from app.models.schemas import (
+    H3_INDEX_PATTERN,
+    SITE_ID_MAX_LENGTH,
+    SITE_ID_PATTERN,
+    WEIGHTS_JSON_MAX_LENGTH,
     _VALID_DV_SET,
     _VALID_IV_SET,
     _validate_unit_dict,
@@ -97,6 +103,8 @@ class AppState:
         self.ai_inflight: dict[str, asyncio.Future[MissionAiAnalysisResponse]] = {}
         self.probe_timestamps: dict[str, list[float]] = {}
         self.ai_timestamps: dict[str, list[float]] = {}
+        self.heavy_timestamps: dict[str, list[float]] = {}
+        self.heavy_global_timestamps: dict[str, list[float]] = {}
         self.write_lock = threading.Lock()
         self.rate_limit_lock = threading.Lock()
         self.async_http: httpx.AsyncClient | None = None
@@ -115,10 +123,11 @@ def _enforce_sliding_window_rate_limit(
     buckets: dict[str, list[float]],
     max_per_min: int,
     error_key: str,
+    bucket_key: str | None = None,
 ) -> None:
-    """Shared sliding-window rate limiter per client IP."""
+    """Shared sliding-window rate limiter per client IP (or per fixed bucket_key)."""
     with state.rate_limit_lock:
-        client_ip = request.client.host if request.client else "unknown"
+        client_ip = bucket_key or (request.client.host if request.client else "unknown")
         now = time.monotonic()
         window_start = now - 60.0
         if len(buckets) > 256:
@@ -143,6 +152,23 @@ def _enforce_probe_rate_limit(request: Request) -> None:
         state.probe_timestamps,
         settings.probe_rate_limit_per_min,
         "errors.rate_limited",
+    )
+
+
+def _enforce_heavy_rate_limit(request: Request) -> None:
+    """Per-client and global budget for CPU-heavy endpoints, protecting free-tier CPU and egress."""
+    _enforce_sliding_window_rate_limit(
+        request,
+        state.heavy_timestamps,
+        settings.heavy_rate_limit_per_min,
+        "errors.rate_limited",
+    )
+    _enforce_sliding_window_rate_limit(
+        request,
+        state.heavy_global_timestamps,
+        settings.heavy_global_rate_limit_per_min,
+        "errors.rate_limited",
+        bucket_key="*",
     )
 
 
@@ -203,12 +229,15 @@ def _store_probed_site(site: PlanetarySite) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     """Build real-API Parquet/DuckDB datasets on startup and manage shared HTTP client."""
+    seed_data_dir_from_bundle()
     state.duckdb_path = ensure_datasets_built()
     state.sites_by_id = {site.site_id: site for site in load_cached_planetary_sites()}
-    # Real-DEM terrain comparisons take ~10 s each; warm them in the background so the demo answers instantly.
-    threading.Thread(
-        target=warm_real_comparisons, args=(list(state.sites_by_id.values()),), daemon=True
-    ).start()
+    if settings.warm_terrain_cache:
+        # Real-DEM terrain comparisons take ~10 s each; warm them in the background so the demo
+        # answers instantly. Disabled on hosts that sleep or cold-start (WARM_TERRAIN_CACHE=false).
+        threading.Thread(
+            target=warm_real_comparisons, args=(list(state.sites_by_id.values()),), daemon=True
+        ).start()
     state.async_http = create_async_http_client(timeout=20.0)
     try:
         yield
@@ -382,7 +411,10 @@ def health_check() -> dict[str, str | int]:
     }
 
 
-@app.get("/api/v1/tiles/trek/{body}/{z}/{y}/{x}.jpg")
+@app.get(
+    "/api/v1/tiles/trek/{body}/{z}/{y}/{x}.jpg",
+    dependencies=[Depends(_enforce_heavy_rate_limit)],
+)
 async def proxy_nasa_trek_tile(body: str, z: int, y: int, x: int) -> Response:
     """Proxy NASA Moon/Mars Trek WMTS raster tiles with bounds validation & LRU cache."""
     if body not in ("moon", "mars"):
@@ -547,7 +579,11 @@ def refresh_datasets() -> dict[str, str]:
         ) from exc
 
 
-@app.post("/api/v1/decompose", response_model=DecompositionResponse)
+@app.post(
+    "/api/v1/decompose",
+    response_model=DecompositionResponse,
+    dependencies=[Depends(_enforce_heavy_rate_limit)],
+)
 def run_decomposition(payload: DecompositionRequest) -> DecompositionResponse:
     """Decompose dependent climate responses Y into independent forcings X and breakage B."""
     site = _get_site_or_404(payload.site_id)
@@ -555,7 +591,11 @@ def run_decomposition(payload: DecompositionRequest) -> DecompositionResponse:
     return _get_decomposition_cached(site, db_path, payload.model_type)
 
 
-@app.post("/api/v1/analogs/search", response_model=AnalogSearchResponse)
+@app.post(
+    "/api/v1/analogs/search",
+    response_model=AnalogSearchResponse,
+    dependencies=[Depends(_enforce_heavy_rate_limit)],
+)
 def search_analogs(payload: AnalogSearchRequest) -> Response:
     """Run causal decomposition on the planetary site and score Earth H3 cells."""
     site = _get_site_or_404(payload.site_id)
@@ -569,14 +609,14 @@ def search_analogs(payload: AnalogSearchRequest) -> Response:
         df_earth=df_earth,
         min_s_ind=payload.min_s_ind,
         min_s_dep=payload.min_s_dep,
-        limit=payload.limit,
+        limit=min(payload.limit, settings.max_search_limit),
         custom_weights=resolve_profile_weights(payload.test_profile, payload.custom_iv_weights),
         custom_dv_weights=payload.custom_dv_weights,
         custom_min_similarity=payload.custom_min_similarity,
         penalize_estimated=payload.penalize_estimated,
         distance_metric=payload.distance_metric,
         compact_tail=payload.compact_tail,
-        detail_limit=payload.detail_limit,
+        detail_limit=min(payload.detail_limit, settings.max_search_limit),
     )
     # The result is already validated by Pydantic; use its native JSON serializer.
     return Response(content=result.model_dump_json(), media_type="application/json")
@@ -627,7 +667,7 @@ def probe_planetary_location(payload: PlanetaryProbeRequest) -> PlanetaryProbeRe
         df_earth=df_earth,
         min_s_ind=payload.min_s_ind,
         min_s_dep=payload.min_s_dep,
-        limit=payload.limit,
+        limit=min(payload.limit, settings.max_search_limit),
         custom_weights=resolve_profile_weights(payload.test_profile, payload.custom_iv_weights),
         custom_dv_weights=payload.custom_dv_weights,
         custom_min_similarity=payload.custom_min_similarity,
@@ -702,15 +742,19 @@ def probe_earth_coordinate(payload: EarthProbeRequest) -> SiteComparisonResponse
     )
 
 
-@app.get("/api/v1/analogs/{h3_index}/compare/{site_id}", response_model=SiteComparisonResponse)
+@app.get(
+    "/api/v1/analogs/{h3_index}/compare/{site_id}",
+    response_model=SiteComparisonResponse,
+    dependencies=[Depends(_enforce_heavy_rate_limit)],
+)
 def compare_cell_with_site(
-    h3_index: str,
-    site_id: str,
+    h3_index: str = PathParam(..., pattern=H3_INDEX_PATTERN),
+    site_id: str = PathParam(..., max_length=SITE_ID_MAX_LENGTH, pattern=SITE_ID_PATTERN),
     model_type: DecompositionModelType = Query(default="ridge"),
     test_profile: TestProfileType = Query(default="causal_auto"),
     penalize_estimated: bool = Query(default=False),
-    iv_weights: str | None = Query(default=None),
-    dv_weights: str | None = Query(default=None),
+    iv_weights: str | None = Query(default=None, max_length=WEIGHTS_JSON_MAX_LENGTH),
+    dv_weights: str | None = Query(default=None, max_length=WEIGHTS_JSON_MAX_LENGTH),
 ) -> SiteComparisonResponse:
     """Compare one specific Earth H3 cell side-by-side against a planetary ROI."""
     parsed_iv = _parse_weight_json(iv_weights, _VALID_IV_SET, "iv_weights")
@@ -754,7 +798,9 @@ def compare_cell_with_site(
     response_model=MultiAgencyCatalogResponse,
     dependencies=[Depends(_enforce_probe_rate_limit)],
 )
-def get_earth_cell_datasets(h3_index: str) -> MultiAgencyCatalogResponse:
+def get_earth_cell_datasets(
+    h3_index: str = PathParam(..., pattern=H3_INDEX_PATTERN),
+) -> MultiAgencyCatalogResponse:
     """Discover real NASA CMR, ESA Copernicus, CSA & JAXA open datasets for an Earth H3 cell."""
     cached_entry = state.datasets_cache.get(h3_index)
     if cached_entry is not None:

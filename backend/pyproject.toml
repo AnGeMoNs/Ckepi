@@ -14,7 +14,6 @@ dependencies = [
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
     "duckdb>=1.1.0",
-    "pyarrow>=17.0.0",
     "pandas>=2.2.0",
     "numpy>=2.1.0",
     "scikit-learn>=1.5.0",
@@ -22,7 +21,6 @@ dependencies = [
     "h3>=4.1.0",
     "httpx>=0.27.0",
     "certifi>=2024.0.0",
-    "pdr>=1.2.0",
     "pillow>=11.0.0",
 ]
 
@@ -30,6 +28,16 @@ dependencies = [
 dev = [
     "pytest>=8.3.0",
 ]
+# Only needed to rebuild datasets (ETL writes Parquet, reads PDS products). Not installed in
+# deployments, which keeps the Railway image and the Vercel Function bundle small.
+etl = [
+    "pyarrow>=17.0.0",
+    "pdr>=1.2.0",
+]
+
+# Vercel Functions (standby backend): FastAPI app object; see vercel.json for bundle excludes.
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

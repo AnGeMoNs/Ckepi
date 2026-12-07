@@ -19,12 +19,15 @@ import type {
 export class ApiClientError extends Error {
   public readonly errorKey: string;
   public readonly params: Record<string, string>;
+  /** True when no Ckepi API answered: network failure, timeout, host/proxy error or non-API body. */
+  public readonly outage: boolean;
 
-  constructor(errorKey: string, params: Record<string, string> = {}) {
+  constructor(errorKey: string, params: Record<string, string> = {}, outage = false) {
     super(errorKey);
     this.name = "ApiClientError";
     this.errorKey = errorKey;
     this.params = params;
+    this.outage = outage;
   }
 }
 
@@ -56,6 +59,57 @@ export function clearApiCache(): void {
   responseCache.clear();
 }
 
+// --- Backend failover ----------------------------------------------------------------------
+// The site proxies /api/* to the primary backend (Railway) and /api-alt/* to a standby running
+// the same FastAPI app (Vercel Functions). A request moves on to the next backend only when no
+// API answered (ApiClientError.outage); validation errors, 404 site_not_found or 429 come from a
+// live backend and are reported as they are.
+
+const API_PREFIX = "/api/";
+const API_BASES: readonly string[] = ["/api/", "/api-alt/"];
+/** A sleeping free-tier backend needs ~15 s to wake up plus up to ~10 s for a terrain comparison. */
+const API_ATTEMPT_TIMEOUT_MS = 45_000;
+/** Once a backend failed, keep using the one that answered for this long. */
+const PREFERRED_BASE_TTL_MS = 5 * 60_000;
+
+let preferredBase = 0;
+let preferredBaseSince = 0;
+
+function backendOrder(): number[] {
+  if (preferredBase !== 0 && Date.now() - preferredBaseSince > PREFERRED_BASE_TTL_MS) {
+    preferredBase = 0;
+  }
+  return [preferredBase, ...API_BASES.map((_, index) => index).filter((i) => i !== preferredBase)];
+}
+
+function onBackend(url: string, base: number): string {
+  return url.startsWith(API_PREFIX) ? `${API_BASES[base]}${url.slice(API_PREFIX.length)}` : url;
+}
+
+function isFastApiPayload(payload: unknown): payload is FastApiErrorPayload {
+  return typeof payload === "object" && payload !== null && "detail" in payload;
+}
+
+async function errorFromResponse(response: Response): Promise<ApiClientError> {
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!isFastApiPayload(payload)) {
+    // The host, proxy or static fallback replied instead of the API (sleeping or removed backend).
+    return new ApiClientError("errors.analysis_server_error", {}, true);
+  }
+  const detail = payload.detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail) && detail.error_key) {
+    return new ApiClientError(detail.error_key, detail.params ?? {});
+  }
+  return new ApiClientError(
+    response.status >= 500 ? "errors.analysis_server_error" : "errors.unknown_error"
+  );
+}
+
 async function fetchApiResponse(url: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
@@ -67,24 +121,54 @@ async function fetchApiResponse(url: string, init?: RequestInit): Promise<Respon
     });
   } catch (error) {
     if (init?.signal?.aborted) throw error;
-    throw new ApiClientError("errors.network_error");
+    throw new ApiClientError("errors.network_error", {}, true);
   }
-
-  if (!response.ok) {
-    try {
-      const payload = (await response.json()) as FastApiErrorPayload;
-      if (payload.detail && typeof payload.detail === "object" && payload.detail.error_key) {
-        throw new ApiClientError(payload.detail.error_key, payload.detail.params ?? {});
-      }
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        throw err;
-      }
-    }
-    throw new ApiClientError(response.status >= 500 ? "errors.analysis_server_error" : "errors.unknown_error");
-  }
-
+  if (!response.ok) throw await errorFromResponse(response);
   return response;
+}
+
+/** One backend attempt, bounded by API_ATTEMPT_TIMEOUT_MS and the caller's abort signal. */
+async function fetchJsonOnce<T>(url: string, init?: RequestInit): Promise<T> {
+  const callerSignal = init?.signal ?? null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_ATTEMPT_TIMEOUT_MS);
+  const forwardAbort = (): void => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  callerSignal?.addEventListener("abort", forwardAbort, { once: true });
+  try {
+    const response = await fetchApiResponse(url, { ...init, signal: controller.signal });
+    try {
+      return (await response.json()) as T;
+    } catch (error) {
+      if (callerSignal?.aborted) throw error;
+      throw new ApiClientError("errors.invalid_response", {}, true);
+    }
+  } catch (error) {
+    // Our own timeout aborts the fetch: report it as an outage, not as the caller's abort.
+    if (callerSignal?.aborted || error instanceof ApiClientError) throw error;
+    throw new ApiClientError("errors.network_error", {}, true);
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", forwardAbort);
+  }
+}
+
+async function fetchJsonWithFailover<T>(url: string, init?: RequestInit): Promise<T> {
+  let lastError: unknown = new ApiClientError("errors.network_error", {}, true);
+  for (const base of backendOrder()) {
+    try {
+      const data = await fetchJsonOnce<T>(onBackend(url, base), init);
+      if (base !== preferredBase) {
+        preferredBase = base;
+        preferredBaseSince = Date.now();
+      }
+      return data;
+    } catch (error) {
+      if (init?.signal?.aborted || !isOutage(error)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 // --- Static snapshot fallback -------------------------------------------------------------
@@ -103,15 +187,10 @@ const SNAPSHOT_PROFILES: readonly TestProfileType[] = [
   "lava_tube_habitat",
   "solar_power_thermal",
 ];
-/** After an outage, go straight to the snapshot for this long before trying the API again. */
+/** After every backend failed, go straight to the snapshot for this long before trying again. */
 const API_RETRY_AFTER_MS = 60_000;
-/** Errors that mean "the API is not there", as opposed to a validated backend answer. */
-const OUTAGE_ERROR_KEYS = new Set([
-  "errors.network_error",
-  "errors.unknown_error",
-  "errors.analysis_server_error",
-  "errors.invalid_response",
-]);
+/** Largest ranked list per exported search file (the frontend's default page size). */
+const SNAPSHOT_SEARCH_SIZE = 250;
 
 let apiDownSince: number | null = null;
 
@@ -128,10 +207,16 @@ interface SnapshotSource<T> {
   /** Path under SNAPSHOT_ROOT, or null when the request is outside the exported coverage. */
   path: string | null;
   transform?: (data: T) => T;
+  /**
+   * The exported file answers this request exactly as the live engine would, so it is served
+   * straight from the static CDN without waking a backend. A function decides on the
+   * transformed data; otherwise the snapshot is only a fallback when every backend is down.
+   */
+  exact?: boolean | ((data: T) => boolean);
 }
 
 function isOutage(error: unknown): boolean {
-  return error instanceof ApiClientError && OUTAGE_ERROR_KEYS.has(error.errorKey);
+  return error instanceof ApiClientError && error.outage;
 }
 
 function snapshotName(...parts: string[]): string {
@@ -152,6 +237,21 @@ async function loadSnapshot<T>(source: SnapshotSource<T>, signal?: AbortSignal |
   return source.transform ? source.transform(data) : data;
 }
 
+/** The snapshot when it is an exact answer, undefined when the live engine must decide. */
+async function exactSnapshot<T>(
+  source: SnapshotSource<T>,
+  signal?: AbortSignal | null
+): Promise<T | undefined> {
+  if (!source.path || !source.exact) return undefined;
+  try {
+    const data = await loadSnapshot(source, signal);
+    return source.exact === true || source.exact(data) ? data : undefined;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return undefined;
+  }
+}
+
 async function requestJson<T>(
   url: string,
   init?: RequestInit,
@@ -163,39 +263,36 @@ async function requestJson<T>(
     if (hit !== undefined) return hit;
   }
   const remember = (data: T): T => (cacheKey ? setCached(cacheKey, data) : data);
+  const signal = init?.signal;
 
-  if (snapshot && apiLooksDown()) {
-    return remember(await loadSnapshot(snapshot, init?.signal));
+  if (snapshot) {
+    const exact = await exactSnapshot(snapshot, signal);
+    if (exact !== undefined) return remember(exact);
+    if (snapshot.path && apiLooksDown()) return remember(await loadSnapshot(snapshot, signal));
   }
 
   try {
-    const response = await fetchApiResponse(url, init);
-    let data: T;
-    try {
-      data = (await response.json()) as T;
-    } catch (error) {
-      if (init?.signal?.aborted) throw error;
-      throw new ApiClientError("errors.invalid_response");
-    }
+    const data = await fetchJsonWithFailover<T>(url, init);
     apiDownSince = null;
     return remember(data);
   } catch (error) {
-    if (!snapshot || init?.signal?.aborted || !isOutage(error)) throw error;
+    if (!snapshot || signal?.aborted || !isOutage(error)) throw error;
     apiDownSince = Date.now();
-    return remember(await loadSnapshot(snapshot, init?.signal));
+    return remember(await loadSnapshot(snapshot, signal));
   }
 }
 
-/** Texture URLs for the 3D globe, live API first unless it is known to be down. */
+/** Texture URLs for the 3D globe: the static copy first, then whichever backend answers. */
 export function planetTextureUrls(body: PlanetaryBody, layer: string): string[] {
-  const live = `/api/v1/textures/planet/${body}/${layer}.jpg`;
   const local = `${SNAPSHOT_ROOT}/textures/${body}/${layer}.jpg`;
-  return apiLooksDown() ? [local, live] : [live, local];
+  const live = onBackend(`/api/v1/textures/planet/${body}/${layer}.jpg`, backendOrder()[0]);
+  return [local, live];
 }
 
 export function fetchPlanetarySites(signal?: AbortSignal): Promise<PlanetarySite[]> {
   return requestJson<PlanetarySite[]>("/api/v1/planetary-sites", { signal }, "sites", {
     path: "sites.json",
+    exact: true,
   });
 }
 
@@ -216,8 +313,12 @@ export function runDecomposition(
       body,
     },
     `decomp:${body}`,
-    { path: `decompose/${snapshotName(siteId, modelType)}.json` }
+    { path: `decompose/${snapshotName(siteId, modelType)}.json`, exact: true }
   );
+}
+
+function hasEntries(values?: Record<string, number>): boolean {
+  return values !== undefined && Object.keys(values).length > 0;
 }
 
 function searchSnapshot(params: SearchAnalogsParams): SnapshotSource<AnalogSearchResponse> {
@@ -226,7 +327,10 @@ function searchSnapshot(params: SearchAnalogsParams): SnapshotSource<AnalogSearc
     (params.distanceMetric ?? "euclidean") === "euclidean" &&
     SNAPSHOT_PROFILES.includes(params.testProfile) &&
     !params.penalizeEstimated &&
-    (params.compactTail ?? false);
+    (params.compactTail ?? false) &&
+    !hasEntries(params.customIvWeights) &&
+    !hasEntries(params.customDvWeights) &&
+    !hasEntries(params.customMinSimilarity);
   if (!covered) return { path: null };
   const variant = params.excludeBenchmarks ? "discovery" : "all";
   return {
@@ -238,6 +342,9 @@ function searchSnapshot(params: SearchAnalogsParams): SnapshotSource<AnalogSearc
         .slice(0, params.limit);
       return { ...data, matches, returned_count: matches.length };
     },
+    // The file holds the engine's top 250 without thresholds. When the requested page is full
+    // after filtering, it equals the live answer; otherwise only the engine knows the rest.
+    exact: (data) => params.limit <= SNAPSHOT_SEARCH_SIZE && data.matches.length >= params.limit,
   };
 }
 
@@ -347,6 +454,7 @@ export function compareCellWithSite(
     path: covered
       ? `compare/${encodeURIComponent(siteId)}/${profile}/${encodeURIComponent(h3Index)}.json`
       : null,
+    exact: true,
   });
 }
 
@@ -463,7 +571,8 @@ export async function requestMissionAiAnalysis(
   payload: MissionAiAnalysisRequest,
   signal?: AbortSignal
 ): Promise<MissionAiAnalysisResponse | null> {
-  const response = await fetchApiResponse("/api/v1/mission/ai-analysis", {
+  const url = onBackend("/api/v1/mission/ai-analysis", backendOrder()[0]);
+  const response = await fetchApiResponse(url, {
     method: "POST",
     signal,
     body: JSON.stringify(payload),

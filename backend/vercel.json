@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,scripts/**,**/__pycache__/**,*.egg-info/**,Dockerfile,app/data/era5_res3_checkpoint.jsonl.gz,app/data/ckpt_dem_res3.jsonl}"
+    }
+  }
+}

@@ -1,10 +1,19 @@
 """Strictly typed Pydantic v2 models for decomposition, matching, provenance, and mission diagnostics."""
 
 import math
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import DEPENDENT_VARIABLES, INDEPENDENT_VARIABLES
+
+# Input bounds shared by request models and path parameters (also protect free-tier quotas).
+SITE_ID_MAX_LENGTH = 80
+SITE_ID_PATTERN = r"^[A-Za-z0-9_.:-]+$"
+H3_INDEX_PATTERN = r"^[0-9a-fA-F]{15,16}$"
+WEIGHTS_JSON_MAX_LENGTH = 2000
+SiteId = Annotated[str, Field(min_length=1, max_length=SITE_ID_MAX_LENGTH, pattern=SITE_ID_PATTERN)]
+# Loose bound only: endpoints validate cell ids with h3 and answer their own structured 400.
+H3CellText = Annotated[str, Field(min_length=1, max_length=32)]
 
 PlanetaryBody = Literal["moon", "mars"]
 DecompositionModelType = Literal["ridge", "random_forest"]
@@ -105,7 +114,7 @@ class PlanetarySite(BaseModel):
 class DecompositionRequest(BaseModel):
     """Request payload for causal decomposition of a planetary ROI."""
 
-    site_id: str
+    site_id: SiteId
     model_type: DecompositionModelType = "ridge"
 
 
@@ -189,7 +198,7 @@ class _CustomWeightsMixin(BaseModel):
 class AnalogSearchRequest(_CustomWeightsMixin):
     """Search criteria for terrestrial H3 analog cells."""
 
-    site_id: str
+    site_id: SiteId
     model_type: DecompositionModelType = "ridge"
     min_s_ind: float = Field(default=0.0, ge=0.0, le=1.0)
     min_s_dep: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -230,7 +239,7 @@ class EarthProbeRequest(_CustomWeightsMixin):
 
     lat: float = Field(..., ge=-89.5, le=89.5)
     lon: float = Field(..., ge=-180.0, le=180.0)
-    site_id: str
+    site_id: SiteId
     model_type: DecompositionModelType = "ridge"
 
 
@@ -451,8 +460,8 @@ class MultiAgencyCatalogResponse(BaseModel):
 class AnalogRefineRequest(_CustomWeightsMixin):
     """Request to subdivide an Earth H3 cell into 7 finer child cells and score them."""
 
-    earth_cell_h3: str
-    site_id: str
+    earth_cell_h3: H3CellText
+    site_id: SiteId
     model_type: DecompositionModelType = "ridge"
 
 
@@ -497,8 +506,8 @@ class MissionAiStructuredPayload(BaseModel):
 class MissionAiAnalysisRequest(BaseModel):
     """Request payload for OpenRouter mission viability & considerations analysis."""
 
-    site_id: str
-    earth_cell_h3: str
+    site_id: SiteId
+    earth_cell_h3: H3CellText
     model_type: DecompositionModelType = "ridge"
     distance_metric: DistanceMetricType = "euclidean"
     test_profile: TestProfileType = "causal_auto"

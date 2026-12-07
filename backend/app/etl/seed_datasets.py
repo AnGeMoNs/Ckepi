@@ -1,11 +1,13 @@
 """Dataset materializer persisting real NASA/Open-Meteo observations in Parquet & DuckDB."""
 
 import json
+import os
 from pathlib import Path
+import shutil
 import duckdb
 import pandas as pd
 
-from app.config import settings
+from app.config import BUNDLED_DATA_DIR, settings
 from app.engine.planetary_physics import (
     compute_hertz_knudsen_sublimation_rate,
     compute_terrestrial_radiation_msv_yr,
@@ -15,6 +17,36 @@ from app.etl.earth_etl import build_real_earth_h3_grid
 from app.etl.global_earth_etl import build_global_earth_land_grid
 from app.etl.planetary_etl import build_real_planetary_sites_and_timeseries, normalize_curated_site_provenance
 from app.models.schemas import PlanetarySite
+
+
+# The second marker was written by the original Railway start command; both mean "already seeded".
+_SEED_MARKERS = (".ckepi-seeded", ".ckepi-initialized")
+
+
+def seed_data_dir_from_bundle(data_dir: Path | None = None) -> Path:
+    """Copy the datasets shipped with the code into a separate runtime data directory.
+
+    Hosts with a persistent volume (Railway) or only a writable /tmp (Vercel Functions) point
+    DATA_DIR away from the bundled app/data. Probes write to DuckDB, so they need a writable copy.
+    Existing files are never overwritten, so data written at runtime survives restarts.
+    """
+    target = data_dir or settings.data_dir
+    if not BUNDLED_DATA_DIR.is_dir() or target.resolve() == BUNDLED_DATA_DIR.resolve():
+        return target
+    if any((target / marker).exists() for marker in _SEED_MARKERS):
+        return target
+    target.mkdir(parents=True, exist_ok=True)
+    for src in BUNDLED_DATA_DIR.rglob("*"):
+        dst = target / src.relative_to(BUNDLED_DATA_DIR)
+        if src.is_dir():
+            dst.mkdir(parents=True, exist_ok=True)
+        elif not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(dst.name + ".seeding")
+            shutil.copy2(src, tmp)
+            os.replace(tmp, dst)
+    (target / _SEED_MARKERS[0]).write_text("seeded from bundled app/data\n", encoding="utf-8")
+    return target
 
 
 def ensure_datasets_built(data_dir: Path | None = None, force: bool = False) -> Path:
