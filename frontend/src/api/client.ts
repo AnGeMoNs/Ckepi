@@ -87,26 +87,116 @@ async function fetchApiResponse(url: string, init?: RequestInit): Promise<Respon
   return response;
 }
 
-async function requestJson<T>(url: string, init?: RequestInit, cacheKey?: string): Promise<T> {
+// --- Static snapshot fallback -------------------------------------------------------------
+// When the analysis API is unreachable (backend host paused, rewrite target gone), the science
+// mode reads real engine responses exported by backend/scripts/export_demo_snapshot.py into
+// /data/snapshot. Only request shapes covered by that export are served; anything else fails
+// with errors.snapshot_unavailable instead of silently substituting different parameters.
+
+const SNAPSHOT_ROOT = "/data/snapshot";
+const SNAPSHOT_MODEL: DecompositionModelType = "ridge";
+const SNAPSHOT_PROFILES: readonly TestProfileType[] = [
+  "causal_auto",
+  "navigation_landing",
+  "rover_mobility",
+  "isru_ice_drilling",
+  "lava_tube_habitat",
+  "solar_power_thermal",
+];
+/** After an outage, go straight to the snapshot for this long before trying the API again. */
+const API_RETRY_AFTER_MS = 60_000;
+/** Errors that mean "the API is not there", as opposed to a validated backend answer. */
+const OUTAGE_ERROR_KEYS = new Set([
+  "errors.network_error",
+  "errors.unknown_error",
+  "errors.analysis_server_error",
+  "errors.invalid_response",
+]);
+
+let apiDownSince: number | null = null;
+
+function apiLooksDown(): boolean {
+  if (apiDownSince === null) return false;
+  if (Date.now() - apiDownSince > API_RETRY_AFTER_MS) {
+    apiDownSince = null;
+    return false;
+  }
+  return true;
+}
+
+interface SnapshotSource<T> {
+  /** Path under SNAPSHOT_ROOT, or null when the request is outside the exported coverage. */
+  path: string | null;
+  transform?: (data: T) => T;
+}
+
+function isOutage(error: unknown): boolean {
+  return error instanceof ApiClientError && OUTAGE_ERROR_KEYS.has(error.errorKey);
+}
+
+function snapshotName(...parts: string[]): string {
+  return parts.map((p) => encodeURIComponent(p)).join("--");
+}
+
+async function loadSnapshot<T>(source: SnapshotSource<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!source.path) throw new ApiClientError("errors.snapshot_unavailable");
+  let data: T;
+  try {
+    const response = await fetch(`${SNAPSHOT_ROOT}/${source.path}`, { signal: signal ?? undefined });
+    if (!response.ok) throw new ApiClientError("errors.snapshot_unavailable");
+    data = (await response.json()) as T;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiClientError("errors.snapshot_unavailable");
+  }
+  return source.transform ? source.transform(data) : data;
+}
+
+async function requestJson<T>(
+  url: string,
+  init?: RequestInit,
+  cacheKey?: string,
+  snapshot?: SnapshotSource<T>
+): Promise<T> {
   if (cacheKey) {
     const hit = getCached<T>(cacheKey);
     if (hit !== undefined) return hit;
   }
-  const response = await fetchApiResponse(url, init);
+  const remember = (data: T): T => (cacheKey ? setCached(cacheKey, data) : data);
+
+  if (snapshot && apiLooksDown()) {
+    return remember(await loadSnapshot(snapshot, init?.signal));
+  }
+
   try {
-    const data = (await response.json()) as T;
-    if (cacheKey) {
-      setCached(cacheKey, data);
+    const response = await fetchApiResponse(url, init);
+    let data: T;
+    try {
+      data = (await response.json()) as T;
+    } catch (error) {
+      if (init?.signal?.aborted) throw error;
+      throw new ApiClientError("errors.invalid_response");
     }
-    return data;
+    apiDownSince = null;
+    return remember(data);
   } catch (error) {
-    if (init?.signal?.aborted) throw error;
-    throw new ApiClientError("errors.invalid_response");
+    if (!snapshot || init?.signal?.aborted || !isOutage(error)) throw error;
+    apiDownSince = Date.now();
+    return remember(await loadSnapshot(snapshot, init?.signal));
   }
 }
 
+/** Texture URLs for the 3D globe, live API first unless it is known to be down. */
+export function planetTextureUrls(body: PlanetaryBody, layer: string): string[] {
+  const live = `/api/v1/textures/planet/${body}/${layer}.jpg`;
+  const local = `${SNAPSHOT_ROOT}/textures/${body}/${layer}.jpg`;
+  return apiLooksDown() ? [local, live] : [live, local];
+}
+
 export function fetchPlanetarySites(signal?: AbortSignal): Promise<PlanetarySite[]> {
-  return requestJson<PlanetarySite[]>("/api/v1/planetary-sites", { signal }, "sites");
+  return requestJson<PlanetarySite[]>("/api/v1/planetary-sites", { signal }, "sites", {
+    path: "sites.json",
+  });
 }
 
 export function runDecomposition(
@@ -125,8 +215,30 @@ export function runDecomposition(
       signal,
       body,
     },
-    `decomp:${body}`
+    `decomp:${body}`,
+    { path: `decompose/${snapshotName(siteId, modelType)}.json` }
   );
+}
+
+function searchSnapshot(params: SearchAnalogsParams): SnapshotSource<AnalogSearchResponse> {
+  const covered =
+    params.modelType === SNAPSHOT_MODEL &&
+    (params.distanceMetric ?? "euclidean") === "euclidean" &&
+    SNAPSHOT_PROFILES.includes(params.testProfile) &&
+    !params.penalizeEstimated &&
+    (params.compactTail ?? false);
+  if (!covered) return { path: null };
+  const variant = params.excludeBenchmarks ? "discovery" : "all";
+  return {
+    path: `search/${snapshotName(params.siteId, params.testProfile, variant)}.json`,
+    // The export used no thresholds; apply the requested ones on the same ranked list.
+    transform: (data) => {
+      const matches = data.matches
+        .filter((m) => m.s_ind >= params.minSInd && m.s_dep >= params.minSDep)
+        .slice(0, params.limit);
+      return { ...data, matches, returned_count: matches.length };
+    },
+  };
 }
 
 export interface SearchAnalogsParams {
@@ -169,7 +281,8 @@ export function searchAnalogs(params: SearchAnalogsParams): Promise<AnalogSearch
       signal: params.signal,
       body,
     },
-    `search:${body}`
+    `search:${body}`,
+    searchSnapshot(params)
   );
 }
 
@@ -225,7 +338,16 @@ export function compareCellWithSite(
   const query = new URLSearchParams({ model_type: modelType });
   appendWeightParams(query, options);
   const url = `/api/v1/analogs/${encodeURIComponent(h3Index)}/compare/${encodeURIComponent(siteId)}?${query.toString()}`;
-  return requestJson<SiteComparisonResponse>(url, { signal: options.signal }, `cmp:${url}`);
+  const profile = options.testProfile ?? "causal_auto";
+  const covered =
+    modelType === SNAPSHOT_MODEL &&
+    !options.penalizeEstimated &&
+    SNAPSHOT_PROFILES.includes(profile);
+  return requestJson<SiteComparisonResponse>(url, { signal: options.signal }, `cmp:${url}`, {
+    path: covered
+      ? `compare/${encodeURIComponent(siteId)}/${profile}/${encodeURIComponent(h3Index)}.json`
+      : null,
+  });
 }
 
 export async function probeEarthCoordinate(
@@ -332,7 +454,9 @@ export async function refineAnalogCell(
 }
 
 export function fetchAiStatus(): Promise<MissionAiStatusResponse> {
-  return requestJson<MissionAiStatusResponse>("/api/v1/ai/status");
+  return requestJson<MissionAiStatusResponse>("/api/v1/ai/status", undefined, undefined, {
+    path: "ai-status.json",
+  });
 }
 
 export async function requestMissionAiAnalysis(

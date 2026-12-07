@@ -663,6 +663,7 @@
     "cell_not_found": "Célula terrestre H3 não encontrada: {{h3_index}}",
     "external_api_unavailable": "Erro ao consultar APIs externas da NASA / Open-Meteo: {{detail}}",
     "network_error": "Não foi possível conectar ao motor analítico Ckepi.",
+    "snapshot_unavailable": "Este cálculo precisa do motor analítico ao vivo. A versão publicada traz pré-calculados os análogos mais bem classificados com o modelo padrão.",
     "unknown_error": "Ocorreu um erro inesperado ao processar a análise.",
     "rate_limited": "Muitas solicitações de sondagem ao vivo. Aguarde um momento e tente novamente.",
     "unauthorized": "Token de administrador necessário para atualizar os conjuntos de dados.",

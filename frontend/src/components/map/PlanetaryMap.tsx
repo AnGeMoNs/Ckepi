@@ -6,6 +6,7 @@ import { Pictogram } from "../worlds/Pictograms";
 
 import { formatNumber } from "../../i18n";
 import { getPlanetMarkerColors } from "../../theme/mapColors";
+import { planetTextureUrls } from "../../api/client";
 import type {
   PlanetaryBody,
   PlanetaryOverlayLayer,
@@ -241,21 +242,36 @@ export function PlanetaryMap({
 
     setTextureLoading(true);
     const loader = new THREE.TextureLoader();
-    loader.load(
-      `/api/v1/textures/planet/${body}/${layer}.jpg`,
-      (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        const mat = sphere.material as THREE.MeshStandardMaterial;
-        if (mat.map) mat.map.dispose();
-        mat.map = texture;
-        mat.needsUpdate = true;
-        setTextureLoading(false);
-      },
-      undefined,
-      () => {
-        setTextureLoading(false);
-      }
-    );
+    // Live API first; the bundled snapshot copy keeps the globe textured if the API is down.
+    const urls = planetTextureUrls(body, layer);
+    let cancelled = false;
+    const tryLoad = (index: number) => {
+      loader.load(
+        urls[index],
+        (texture) => {
+          if (cancelled) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          const mat = sphere.material as THREE.MeshStandardMaterial;
+          if (mat.map) mat.map.dispose();
+          mat.map = texture;
+          mat.needsUpdate = true;
+          setTextureLoading(false);
+        },
+        undefined,
+        () => {
+          if (cancelled) return;
+          if (index + 1 < urls.length) tryLoad(index + 1);
+          else setTextureLoading(false);
+        }
+      );
+    };
+    tryLoad(0);
+    return () => {
+      cancelled = true;
+    };
   }, [body, layer]);
 
   // Sync 3D markers on sphere & smoothly orient camera toward activeTarget

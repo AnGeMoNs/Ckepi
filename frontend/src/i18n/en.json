@@ -663,6 +663,7 @@
     "cell_not_found": "Earth H3 cell not found: {{h3_index}}",
     "external_api_unavailable": "Failed to query external NASA / Open-Meteo APIs: {{detail}}",
     "network_error": "Unable to connect to the Ckepi analytical engine.",
+    "snapshot_unavailable": "This calculation needs the live analytical engine. The published version includes precomputed results for the top-ranked analogs with the default model.",
     "unknown_error": "An unexpected error occurred while processing the analysis.",
     "rate_limited": "Too many live probe requests. Please wait a moment and try again.",
     "unauthorized": "Administrator token required to refresh datasets.",
