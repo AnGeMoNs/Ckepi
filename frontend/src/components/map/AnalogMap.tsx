@@ -17,9 +17,7 @@ import type {
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Drawer } from "../ui/Drawer";
-import { Card, CardContent } from "../ui/Card";
-import { Pictogram } from "../worlds/Pictograms";
-import { MAP_OPTION_FIELD, MapCardHeading, MapLegendItem, MapOptionsMenu, MapZoomControls } from "./MapCardParts";
+import { MAP_OPTION_FIELD, MapBody, MapCardHeading, MapLegendItem, MapOptionsMenu, MapShell, MapZoomControls } from "./MapCardParts";
 
 // Explicitly register the bundled MapLibre GL v6 WebWorker so GeoJSON H3 polygons
 // tessellate reliably in production builds (Vite/Rollup + Nginx SPA).
@@ -31,6 +29,8 @@ interface AnalogMapProps {
   selectedH3: string | null;
   selectedMatchOverride?: AnalogMatchItem | null;
   compact?: boolean;
+  /** Fill a block of the Explorar wall: no own card or heading, the map takes the free height. */
+  fill?: boolean;
   onOpenAnalysis?: () => void;
   theme: ThemeMode;
   readingMode?: ReadingMode;
@@ -146,6 +146,7 @@ export function AnalogMap({
   selectedH3,
   selectedMatchOverride = null,
   compact = false,
+  fill = false,
   onOpenAnalysis,
   theme,
   readingMode = "mission",
@@ -170,6 +171,10 @@ export function AnalogMap({
   onProbeRef.current = onProbeCoordinate;
 
   const [mapReady, setMapReady] = useState(false);
+  // True only while the current map instance has a loaded style. Unlike `mapReady` (state), it
+  // changes in the same tick, so effects never add layers to a style that is still loading
+  // (a new instance after a hot reload, or right after a theme switch).
+  const styleReadyRef = useRef(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const [overlayLayer, setOverlayLayer] = useState<EarthOverlayLayer>("satellite_hd");
@@ -657,6 +662,7 @@ export function AnalogMap({
 
 
       const handleStyleReady = () => {
+        styleReadyRef.current = true;
         attachAnalogLayers(map);
         setMapReady(true);
       };
@@ -717,6 +723,7 @@ export function AnalogMap({
     }
 
     return () => {
+      styleReadyRef.current = false;
       mapRef.current?.remove();
       mapRef.current = null;
       setMapReady(false);
@@ -739,7 +746,7 @@ export function AnalogMap({
   // Update GeoJSON data whenever matches or selectedH3 changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady) return;
+    if (!map || !mapReady || !styleReadyRef.current) return;
     attachAnalogLayers(map, theme);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geojson, mapReady]);
@@ -775,7 +782,9 @@ export function AnalogMap({
     if (prevStyleKeyRef.current === nextKey) return;
     prevStyleKeyRef.current = nextKey;
 
+    styleReadyRef.current = false;
     map.once("style.load", () => {
+      styleReadyRef.current = true;
       attachAnalogLayers(map, theme);
     });
     map.setStyle(buildRasterMapStyle(theme, overlayLayer, isGlobe, isTerrain3d), {
@@ -1168,8 +1177,8 @@ export function AnalogMap({
   </>);
 
   return (<>
-    <Card className="map-panel">
-      <MapCardHeading art="/img/planets/ckepi-planet-earth.webp" title={t("explore.maps.earthTitle")} subtitle={t("explore.maps.earthSubtitle")}>
+    <MapShell fill={fill} className="map-panel">
+      {!fill && <MapCardHeading art="/img/planets/ckepi-planet-earth.webp" title={t("explore.maps.earthTitle")} subtitle={t("explore.maps.earthSubtitle")}>
         <MapOptionsMenu>
           <label htmlFor="earth-gibs-layer" className="text-xs font-semibold text-content-muted">
             {t("explore.maps.layer")}
@@ -1277,9 +1286,9 @@ export function AnalogMap({
               : t("map.evaluatedCount", { count: totalEvaluated })}
           </Badge>
         </MapOptionsMenu>
-      </MapCardHeading>
+      </MapCardHeading>}
 
-      <CardContent className="space-y-3">
+      <MapBody fill={fill}>
         {probingCoords && (
           <div
             role="status"
@@ -1294,10 +1303,10 @@ export function AnalogMap({
         )}
 
         {!mapFailed && (
-          <div className="relative">
+          <div className={fill ? "relative min-h-0 flex-1" : "relative"}>
             <div
               ref={containerRef}
-              className={compact ? "h-[22rem] w-full overflow-hidden rounded-3xl border border-border-subtle/60 bg-surface-muted sm:h-[30rem]" : "h-80 w-full overflow-hidden rounded-xl border border-border-subtle bg-surface-muted sm:h-96"}
+              className={fill ? "h-full min-h-[16rem] w-full overflow-hidden rounded-3xl border border-border-subtle/60 bg-surface-muted" : compact ? "h-[22rem] w-full overflow-hidden rounded-3xl border border-border-subtle/60 bg-surface-muted sm:h-[30rem]" : "h-80 w-full overflow-hidden rounded-xl border border-border-subtle bg-surface-muted sm:h-96"}
             />
             <MapZoomControls
               onZoomIn={() => mapRef.current?.zoomIn({ duration: 300 })}
@@ -1488,7 +1497,6 @@ export function AnalogMap({
               <MapLegendItem dotClass="bg-content-muted">{hexMetric === "r_break" ? t("map.legendHighRisk") : t("map.legendLow")}</MapLegendItem>
             </div>
             <Button variant="primary" disabled={!selectedMatch} onClick={() => setInspectorOpen(true)}>
-              <Pictogram name="hexCell" className="h-5 w-5" />
               {selectedMatch ? `${selectedMatch.known_analog_name ?? t(selectedMatch.region_key)} · ${formatPercent(selectedMatch.combined_score, lang)}` : t("map.inspectSelected")}
             </Button>
           </div>
@@ -2082,8 +2090,8 @@ export function AnalogMap({
           )}
         </div>
         </>)}
-      </CardContent>
-    </Card>
+      </MapBody>
+    </MapShell>
     {compact && <Drawer variant="center" open={inspectorOpen && Boolean(selectedMatch)} title={t("map.selectedHudBadge")} closeLabel={t("controls.closeSettings")} onClose={() => setInspectorOpen(false)}>{inspectorContent}</Drawer>}
   </>);
 }

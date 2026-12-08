@@ -6,9 +6,48 @@
     <title>CKEPI — Tierra · Luna · Marte</title>
     <meta name="description" content="CKEPI compara la Tierra, la Luna y Marte con datos abiertos de NASA: qué se parece, cuánto y qué no." />
     <meta name="theme-color" content="#101F24" />
+    <link rel="canonical" href="https://ckepi.vercel.app/" />
     <link rel="icon" type="image/svg+xml" href="/img/ckepi/svg/ckepi-symbol-vector-dark.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/img/ckepi/icons/ckepi-vector-32.png" />
     <link rel="apple-touch-icon" href="/img/ckepi/icons/ckepi-vector-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!-- Link previews (Open Graph / social cards): brand logo only, no AI imagery. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ckepi" />
+    <meta property="og:title" content="CKEPI — Tierra · Luna · Marte" />
+    <meta property="og:description" content="CKEPI compara la Tierra, la Luna y Marte con datos abiertos de NASA: qué se parece, cuánto y qué no." />
+    <meta property="og:url" content="https://ckepi.vercel.app/" />
+    <meta property="og:image" content="https://ckepi.vercel.app/og-ckepi.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ckepi" />
+    <meta property="og:locale" content="es_CL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Learning-resource metadata (schema.org / LRMI), the open standard search engines and
+         open-education catalogues read. Only claims that hold for this site. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["WebApplication", "LearningResource"],
+        "name": "Ckepi",
+        "url": "https://ckepi.vercel.app/",
+        "description": "Ckepi compara la Tierra, la Luna y Marte con datos abiertos: qué se parece, cuánto y qué no, con su incertidumbre.",
+        "inLanguage": ["es", "pt", "en"],
+        "isAccessibleForFree": true,
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "learningResourceType": ["simulation", "interactive activity"],
+        "educationalUse": ["exploration", "self-paced learning", "classroom activity"],
+        "audience": { "@type": "EducationalAudience", "educationalRole": ["student", "teacher"] },
+        "about": ["Planetary analogs", "Moon", "Mars", "Atacama Desert", "Open science"],
+        "accessibilityFeature": ["synthesizedSpeech"],
+        "accessibilityHazard": ["noFlashingHazard", "noSoundHazard"],
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "creator": { "@type": "Organization", "name": "Lattices Team" }
+      }
+    </script>
     <script>
       (function () {
         try {
@@ -28,6 +67,9 @@
   </head>
   <body class="bg-surface text-content antialiased">
     <div id="root"></div>
+    <noscript>
+      <p>Ckepi necesita JavaScript para mostrar la Tierra, la Luna y Marte. · Ckepi precisa de JavaScript. · Ckepi needs JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

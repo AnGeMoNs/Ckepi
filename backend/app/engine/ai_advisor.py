@@ -23,7 +23,9 @@ from app.models.schemas import (
 
 logger = logging.getLogger("ckepi.ai_advisor")
 
-AI_CACHE_SCHEMA_VERSION = "v1"
+# v2: the cache key also fingerprints the catalog context that reaches the prompt, so a
+# client-supplied context can never be served to people who asked without it.
+AI_CACHE_SCHEMA_VERSION = "v2"
 
 _VARIABLE_LABELS: dict[str, tuple[str, str]] = {
     "topographic_roughness": ("Topographic Roughness", "0-1 index"),
@@ -155,6 +157,53 @@ def _humanize_key(key: str) -> str:
     return tail.replace("_", " ").strip().title()
 
 
+def catalog_enrichment(catalog_context: MultiAgencyCatalogResponse | None) -> dict[str, Any] | None:
+    """The part of a catalog response that reaches the prompt (and therefore the cache key)."""
+    if catalog_context is None:
+        return None
+    geology = catalog_context.geology
+    subsurface = catalog_context.subsurface
+    habitability = catalog_context.habitability
+    regolith = catalog_context.regolith_simulant
+    return {
+        "geology": geology.model_dump() if geology is not None else None,
+        "subsurface": (
+            {
+                "has_lava_tubes_or_caves": subsurface.has_lava_tubes_or_caves,
+                "nearest_feature": subsurface.nearest_feature,
+                "feature_type": subsurface.feature_type,
+            }
+            if subsurface is not None
+            else None
+        ),
+        "habitability": (
+            {
+                "habitability_index": habitability.habitability_index,
+                "regime": _humanize_key(habitability.regime_key),
+                "extremophiles": habitability.extremophiles,
+            }
+            if habitability is not None
+            else None
+        ),
+        "regolith_simulant": (
+            {
+                "recommended_code": regolith.recommended_code,
+                "affinity_score": regolith.affinity_score,
+                "isru_o2_index": regolith.isru_o2_index,
+                "astrobiology_purity_index": regolith.astrobiology_purity_index,
+                "sand_pct": regolith.sand_pct,
+                "silt_pct": regolith.silt_pct,
+                "clay_pct": regolith.clay_pct,
+                "bulk_density_g_cm3": regolith.bulk_density_g_cm3,
+                "organic_carbon_pct": regolith.organic_carbon_pct,
+            }
+            if regolith is not None
+            else None
+        ),
+        "agency_datasets_available": len(catalog_context.products),
+    }
+
+
 def build_grounded_context(
     comparison: SiteComparisonResponse,
     decomposition: DecompositionResponse,
@@ -217,49 +266,7 @@ def build_grounded_context(
         reverse=True,
     )[:6]
 
-    enrichment: dict[str, Any] | None = None
-    if catalog_context is not None:
-        enrichment = {
-            "geology": (
-                catalog_context.geology.model_dump()
-                if catalog_context.geology is not None
-                else None
-            ),
-            "subsurface": (
-                {
-                    "has_lava_tubes_or_caves": catalog_context.subsurface.has_lava_tubes_or_caves,
-                    "nearest_feature": catalog_context.subsurface.nearest_feature,
-                    "feature_type": catalog_context.subsurface.feature_type,
-                }
-                if catalog_context.subsurface is not None
-                else None
-            ),
-            "habitability": (
-                {
-                    "habitability_index": catalog_context.habitability.habitability_index,
-                    "regime": _humanize_key(catalog_context.habitability.regime_key),
-                    "extremophiles": catalog_context.habitability.extremophiles,
-                }
-                if catalog_context.habitability is not None
-                else None
-            ),
-            "regolith_simulant": (
-                {
-                    "recommended_code": catalog_context.regolith_simulant.recommended_code,
-                    "affinity_score": catalog_context.regolith_simulant.affinity_score,
-                    "isru_o2_index": catalog_context.regolith_simulant.isru_o2_index,
-                    "astrobiology_purity_index": catalog_context.regolith_simulant.astrobiology_purity_index,
-                    "sand_pct": catalog_context.regolith_simulant.sand_pct,
-                    "silt_pct": catalog_context.regolith_simulant.silt_pct,
-                    "clay_pct": catalog_context.regolith_simulant.clay_pct,
-                    "bulk_density_g_cm3": catalog_context.regolith_simulant.bulk_density_g_cm3,
-                    "organic_carbon_pct": catalog_context.regolith_simulant.organic_carbon_pct,
-                }
-                if catalog_context.regolith_simulant is not None
-                else None
-            ),
-            "agency_datasets_available": len(catalog_context.products),
-        }
+    enrichment = catalog_enrichment(catalog_context)
 
     return {
         "target_locale": locale,
@@ -354,6 +361,9 @@ def compute_analysis_cache_key(
         "custom_iv_weights": payload.custom_iv_weights or {},
         "custom_dv_weights": payload.custom_dv_weights or {},
         "custom_min_similarity": payload.custom_min_similarity or {},
+        # The catalog context is client-supplied and reaches the prompt: an analysis written from
+        # one context must never be served to a request that brought another (cache poisoning).
+        "catalog": catalog_enrichment(payload.catalog_context),
         "configured_model": settings.openrouter_model,
         "scores": {
             "s_ind": round(match.s_ind, 4),

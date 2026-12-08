@@ -1,0 +1,7 @@
+# Ckepi: open learning site, no accounts. Everything public may be indexed except the API.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /api-alt/
+
+Sitemap: https://ckepi.vercel.app/sitemap.xml

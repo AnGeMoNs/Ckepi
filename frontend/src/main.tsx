@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import "./i18n";
 import "./index.css";
 import App from "./App";
+import { ErrorBoundary } from "./components/layout/ErrorBoundary";
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {
@@ -16,7 +17,9 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>
 );
 

@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     # No configured token means administrative refresh is disabled (HTTP 401).
     admin_token: str | None = None
     probe_rate_limit_per_min: int = 30
+    # Global ceiling for live probes: a spoofed or shared client address cannot push the external
+    # open-data APIs (Open-Meteo, NASA, Macrostrat) into HTTP 429 for everybody.
+    probe_global_rate_limit_per_min: int = Field(default=300, ge=1)
     max_probed_sites: int = 50
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
@@ -90,7 +93,11 @@ class Settings(BaseSettings):
     openrouter_site_url: str = "https://github.com/ckepi"
     openrouter_app_name: str = "Ckepi Planetary Analogs"
     ai_rate_limit_per_min: int = 12
+    # Global ceiling for uncached LLM calls, whatever client address they claim.
+    ai_global_rate_limit_per_min: int = Field(default=30, ge=1)
     ai_cache_ttl_hours: int = 168
+    # Largest request body accepted (JSON bodies here are a few kB; HTTP 413 above this).
+    max_request_body_bytes: int = Field(default=256 * 1024, ge=1024)
     # Free-tier hosting knobs (Railway Free 0.5 GB RAM, Vercel Hobby Functions).
     # Precompute real-DEM terrain comparisons in a background thread at startup. Useful on an
     # always-on server; on hosts that sleep or cold-start it only burns CPU on every wake-up.

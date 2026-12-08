@@ -666,7 +666,8 @@
     "snapshot_unavailable": "Este cálculo precisa do motor analítico ao vivo. A versão publicada traz pré-calculados os análogos mais bem classificados com o modelo padrão.",
     "unknown_error": "Ocorreu um erro inesperado ao processar a análise.",
     "rate_limited": "Muitas solicitações de sondagem ao vivo. Aguarde um momento e tente novamente.",
-    "unauthorized": "Token de administrador necessário para atualizar os conjuntos de dados.",
+    "payload_too_large": "A solicitação é grande demais para o motor. Tente com menos dados.",
+    "unauthorized":"Token de administrador necessário para atualizar os conjuntos de dados.",
     "unknown_body": "Corpo planetário desconhecido.",
     "invalid_tile_coords": "Coordenadas de tile fora do intervalo.",
     "tile_unavailable": "Tile do NASA Trek indisponível.",
@@ -1693,7 +1694,7 @@
         "title": "Duas paisagens, lado a lado",
         "text": {
           "kid": "Você já olhou a pampa pela janela do ônibus? Ela é quase plana, com colinas suaves. Agora olhe a cratera Jezero, em Marte. O que parece igual? O que é diferente?",
-          "teen": "A ciência começa observando com calma. Aqui está um corte de 6 km da pampa, medido por satélite, e outro da cratera Jezero, onde trabalha o rover Perseverance. Os dois usam a mesma escala: um ponto a cada 30 m.",
+          "teen": "A ciência começa observando com calma. Aqui está um corte de 6 km da pampa, medido por satélite, e outro da cratera Jezero, onde trabalha o rover Perseverance. Os dois vêm de mapas de altitude com a mesma escala: um dado a cada 30 m.",
           "adult": "Toda pesquisa começa pela observação. Os dois perfis vêm de modelos de elevação reais na mesma resolução de 30 m: Copernicus GLO-30 (ESA) para a pampa e o DEM CTX de Jezero (NASA MRO, USGS). Observar antes de medir evita conclusões precipitadas."
         },
         "job": "No trabalho, este passo é feito por um/a geólogo/a.",
@@ -1831,7 +1832,230 @@
         "a": "Ir ao local para verificar; comparar mais variáveis além de declividade e relevo; usar janelas maiores que 6 km; e estudar à parte a gravidade, o ar e a radiação."
       }
     },
-    "partOf": "{{stage}}: parte {{n}} de {{total}}"
+    "partOf": "{{stage}}: parte {{n}} de {{total}}",
+    "levelTitle": "Como você quer ler a missão?",
+    "levelNames": {
+      "kid": "Simples",
+      "teen": "Intermediário",
+      "adult": "Técnico"
+    },
+    "levelHints": {
+      "kid": "Frases curtas e exemplos do dia a dia.",
+      "teen": "O porquê de cada passo, com números reais.",
+      "adult": "Unidades, método e fontes, como em um relatório."
+    },
+    "levelText": {
+      "kid": {
+        "predict": {
+          "observe": {
+            "q": "Qual das duas paisagens sobe e desce mais?",
+            "explain": "No corte, a pampa sobe e desce {{pampa}} m; Jezero, {{jezero}} m."
+          },
+          "measure": {
+            "q": "Onde você acha que o chão é mais íngreme?",
+            "explain": "Em Jezero, metade do chão se inclina menos de {{jezero}}°; na pampa, menos de {{pampa}}°. Os dois são bem suaves!"
+          },
+          "compare": {
+            "q": "Que lugar da Terra se parece mais com Jezero na inclinação?",
+            "pampa": "A pampa",
+            "yungay": "Yungay",
+            "explain": "Para os montes ficarem iguais, é preciso mover {{pampa}}° com a pampa e {{yungay}}° com Yungay. Menos é mais parecido!"
+          },
+          "different": {
+            "q": "Em Marte, quanto pesaria uma mochila que aqui pesa 10 kg?",
+            "explain": "Marte puxa menos que a Terra: sua mochila de 10 kg pareceria ter {{v}} kg."
+          }
+        },
+        "observe": {
+          "pampa": "A pampa de Antofagasta",
+          "jezero": "Cratera Jezero, em Marte",
+          "peak": "sobe e desce {{m}} m",
+          "scale": "Os dois desenhos usam a mesma régua para a altura: assim dá para comparar."
+        },
+        "measure": {
+          "angle": "A tábua está inclinada uns {{deg}}°",
+          "rise": "A cada metro que você avança, sobe uns {{cm}} cm",
+          "snapJezero": "Como em Jezero",
+          "snapPampa": "Como na pampa",
+          "medianNote": "Esses botões mostram o chão típico de cada lugar."
+        },
+        "compare": {
+          "pampa": "A pampa",
+          "yungay": "Yungay",
+          "axis": "Mais inclinado →",
+          "result": "Para igualar os montes é preciso mover, em média, uns {{w1}}° (pode ser entre {{lo}}° e {{hi}}°).",
+          "resultNoCi": "Para igualar os montes é preciso mover, em média, uns {{w1}}°.",
+          "closer": "Menos graus = mais parecidos.",
+          "winner": "Na inclinação, a pampa se parece mais com Jezero do que Yungay."
+        },
+        "different": {
+          "gravity": {
+            "label": "O quanto você pesa",
+            "mars": "Você pesa menos da metade",
+            "moon": "Você pesa cerca de um sexto",
+            "why": "Sua mochila de 10 kg pareceria ter {{kg}} kg."
+          },
+          "pressure": {
+            "mars": "Quase não há ar, e não dá para respirar",
+            "moon": "Não há ar",
+            "why": "Na pampa há ar para respirar."
+          },
+          "radiation": {
+            "label": "Radiação do espaço",
+            "mars": "Chega muito mais radiação",
+            "moon": "Chega ainda mais radiação",
+            "why": "Umas {{x}} vezes mais do que na Terra, onde o ar e o campo magnético nos protegem."
+          },
+          "thermal": {
+            "label": "Frio e calor",
+            "value": "Muda uns {{dt}} graus entre o dia e a noite",
+            "valueModel": "Muda uns {{dt}} graus entre o dia e a noite (calculado)",
+            "why": "Na pampa muda uns {{dt}} graus."
+          },
+          "lab": "Isso não dá para copiar ao ar livre na Terra: é estudado em laboratórios especiais, e só em parte.",
+          "terrainTitle": "Um lugar que também não se parece",
+          "terrain": "Outro lugar de Antofagasta é muito mais íngreme: o chão típico se inclina uns {{median}}°, e o de Jezero, uns {{jezero}}°."
+        },
+        "decide": {
+          "verdictYes": "Sim, dá para praticar aqui (mas é preciso ir ver de perto).",
+          "verdictNo": "Não, isso se testa em outro lugar.",
+          "cards": {
+            "routes": "Praticar caminhos para um robô explorador",
+            "baseline_instrument_calibration": "Verificar se os instrumentos medem bem",
+            "parachute_aerodynamics": "Testar um paraquedas para Marte",
+            "convective_thermal_cooling": "Ver como uma máquina esfria em Marte",
+            "reduced_gravity_kinematics": "Pular como em Marte, onde você pesa menos",
+            "unshielded_gcr_electronics": "Proteger os computadores da radiação do espaço",
+            "electrostatic_vacuum_dust": "Ver como a poeira flutua na Lua"
+          },
+          "reasons": {
+            "routes": "O chão da pampa se inclina parecido com o de Jezero. Mesmo assim, é preciso ir ver de perto.",
+            "baseline_instrument_calibration": "É um deserto seco e limpo, bom para verificar instrumentos.",
+            "parachute_aerodynamics": "Aqui há muito mais ar do que em Marte, então um paraquedas frearia de outro jeito.",
+            "convective_thermal_cooling": "Aqui o ar esfria as máquinas. Em Marte quase não há ar para fazer isso.",
+            "reduced_gravity_kinematics": "Aqui você pesa mais do que em Marte, e isso não dá para mudar ao ar livre.",
+            "unshielded_gcr_electronics": "Na Terra, o ar e o campo magnético nos protegem. Em Marte quase não há essa proteção.",
+            "electrostatic_vacuum_dust": "Na Lua não há ar; aqui há.",
+            "fallback": "A Terra não consegue copiar isso ao ar livre."
+          }
+        },
+        "questions": {
+          "q1": {
+            "q": "Que lugar vale a pena estudar?",
+            "a": "Um pedaço da pampa de Antofagasta: o chão se inclina parecido com o de Jezero, mais do que o de Yungay."
+          },
+          "q2": {
+            "q": "O que daria para praticar lá?",
+            "a": "Caminhos para robôs exploradores e verificar instrumentos. Antes, é preciso ir ao lugar para ver."
+          },
+          "q3": {
+            "q": "O que ainda falta saber?",
+            "a": "Ir ao lugar e ver de perto, medir mais coisas além da inclinação e estudar em laboratórios o peso, o ar e a radiação."
+          }
+        }
+      },
+      "adult": {
+        "predict": {
+          "observe": {
+            "q": "Qual perfil de 6 km tem maior relevo (máximo − mínimo) no DEM a 30 m?",
+            "pampa": "Pampa · célula 83b224",
+            "jezero": "Jezero · DEM CTX",
+            "explain": "Relevo do perfil: pampa {{pampa}} m, Jezero {{jezero}} m (elevação relativa ao mínimo de cada perfil, DEM a {{res}} m)."
+          },
+          "measure": {
+            "q": "Qual distribuição tem a maior declividade mediana a 30 m?",
+            "pampa": "Pampa · célula 83b224",
+            "jezero": "Jezero",
+            "explain": "Medianas a 30 m: Jezero {{jezero}}°, pampa {{pampa}}°. Percentil 90: Jezero {{jezeroP90}}°, pampa {{pampaP90}}°."
+          },
+          "compare": {
+            "q": "Qual janela terrestre tem menor W₁ em relação à distribuição de declividades de Jezero?",
+            "pampa": "Célula 83b224 (pampa)",
+            "yungay": "Yungay (controle clássico)",
+            "explain": "W₁: pampa {{pampa}}° (IC 95 % {{lo}}–{{hi}}°), Yungay {{yungay}}°. D_KS: {{ks}} contra {{yks}}."
+          },
+          "different": {
+            "q": "Com {{g}} g em Marte, o que marcaria uma balança calibrada na Terra com uma massa de 10 kg?",
+            "explain": "Peso W = m·g = 10 kg × {{gms2}} m/s² ≈ {{n}} N, contra ≈ {{ne}} N na Terra. A massa não muda: a balança marcaria ≈ {{v}} kg."
+          }
+        },
+        "observe": {
+          "pampa": "Pampa · célula H3 83b224 · Copernicus GLO-30 (ESA)",
+          "jezero": "Cratera Jezero · DEM CTX (NASA MRO, USGS)",
+          "peak": "relevo (máx − mín): {{m}} m",
+          "scale": "Perfis de {{km}} km com {{n}} amostras (uma a cada ~{{step}} m) de DEM reamostrados a {{res}} m; mesma escala vertical, elevação relativa ao mínimo de cada perfil."
+        },
+        "measure": {
+          "angle": "θ = {{deg}}°",
+          "rise": "Δz = {{cm}} cm por metro horizontal (tan θ × 100: a declividade em %)",
+          "snapJezero": "Mediana Jezero · {{deg}}°",
+          "snapPampa": "Mediana pampa · {{deg}}°",
+          "medianNote": "Medianas de declividade a {{res}} m sobre DEM reais.",
+          "scaleTitle": "Sensibilidade de escala (Jezero / pampa)",
+          "scaleRow": "{{res}} m: mediana {{jezero}}° / {{pampa}}° · P90 {{jezeroP90}}° / {{pampaP90}}°"
+        },
+        "compare": {
+          "pampa": "Célula 83b224",
+          "yungay": "Yungay (controle)",
+          "legendEarth": "Janela terrestre",
+          "axis": "Declividade θ (°) →",
+          "closer": "Menor W₁ = distribuições mais próximas, em graus.",
+          "ks": "D_KS (Kolmogorov-Smirnov) = {{ks}} (IC 95 % {{kslo}}–{{kshi}}); controle Yungay: {{yks}}.",
+          "method": "IC 95 % por bootstrap espacial em blocos 2D: {{iters}} réplicas, blocos de {{px}} px ({{blockM}} m), janelas de {{km}} km a {{res}} m.",
+          "sensitivity": "Sensibilidade de escala: W₁ = {{w1}}° a 30 m, {{w60}}° a 60 m e {{w90}}° a 90 m."
+        },
+        "different": {
+          "gravity": {
+            "note": "≈ {{ms2}} m/s² na superfície (constante física, valor do catálogo)."
+          },
+          "pressure": {
+            "note": {
+              "mars": "Catálogo para Jezero: {{mbar}} mbar ({{kpa}} kPa), referência regional do REMS (Curiosity, cratera Gale); não é uma medição local. Pampa: {{earthMbar}} mbar.",
+              "moon": "Exosfera: o catálogo usa ~10⁻¹² mbar, vácuo para efeitos práticos."
+            }
+          },
+          "radiation": {
+            "note": "Razão entre valores do catálogo: {{world}} ÷ {{earth}} mSv/ano ≈ {{x}} vezes."
+          },
+          "thermal": {
+            "note": {
+              "mars": "ΔT = {{dt}} K, transferido da série REMS do Curiosity (cratera Gale): referência regional, não medição local em Jezero.",
+              "moon": "ΔT = {{dt}} K de um cenário radiativo modelado: não é uma medição."
+            }
+          },
+          "lab": "Nenhum lugar ao ar livre reproduz essa lacuna: ela é estudada separadamente —câmaras térmicas e de vácuo, voos parabólicos, aceleradores de partículas— e só em parte.",
+          "terrain": "Célula 83b221 (rotulada «Salar de Pajonales»): declividade mediana a 30 m de {{median}}° contra {{jezero}}° em Jezero; W₁ = {{w1}}° (IC 95 % {{lo}}–{{hi}}°), D_KS = {{ks}}. Caso negativo: outra célula de Antofagasta com terreno não comparável."
+        },
+        "decide": {
+          "verdictYes": "Candidata a ensaio em campo (requer validação in situ).",
+          "verdictNo": "Requer instalações que reproduzam a lacuna física.",
+          "reasons": {
+            "routes": "Declividade a 30 m: W₁ = {{w1}}° (IC 95 % {{lo}}–{{hi}}°) em relação a Jezero. É uma pré-seleção: falta validar em campo a rugosidade na escala da roda, a granulometria e os blocos.",
+            "baseline_instrument_calibration": "Deserto seco e limpo: serve como linha de base para calibrar instrumentos de campo; não reproduz a atmosfera nem a radiação de Marte.",
+            "parachute_aerodynamics": "Pressão do catálogo: {{earthMbar}} mbar na pampa contra {{marsMbar}} mbar em Jezero (~{{pressureRatio}} vezes mais): a densidade do ar, e com ela a frenagem e a abertura, não são comparáveis.",
+            "convective_thermal_cooling": "Com ~{{pressureRatio}} vezes mais pressão do que em Jezero, a convecção leva o calor embora muito mais rápido: a dissipação térmica é ensaiada em câmaras de baixa pressão.",
+            "reduced_gravity_kinematics": "1 g contra {{g}} g ({{ms2}} m/s²): tração, saltos e trajetórias balísticas mudam; exige voos parabólicos ou sistemas de compensação de peso.",
+            "unshielded_gcr_electronics": "{{earthMsv}} mSv/ano na Terra contra ~{{marsMsv}} mSv/ano em Marte (catálogo): a radiação cósmica galáctica é ensaiada em aceleradores de partículas, não ao ar livre.",
+            "electrostatic_vacuum_dust": "Requer vácuo extremo e o carregamento do regolito pela luz UV e pelo plasma solar: na Terra só se reproduz em câmaras de vácuo.",
+            "fallback": "Depende da lacuna física (gravidade, pressão, radiação ou oscilação térmica), que não se reproduz ao ar livre."
+          }
+        },
+        "questions": {
+          "q1": {
+            "q": "Que janela merece validação em campo?",
+            "a": "Uma janela de {{km}} km da célula H3 83b224 (resolução 3): a {{res}} m, W₁ de declividade = {{w1}}° (IC 95 % {{lo}}–{{hi}}°) e D_KS = {{ks}}, contra W₁ = {{yungay}}° e D_KS = {{yks}} do controle Yungay. É uma pré-seleção, não uma equivalência."
+          },
+          "q2": {
+            "q": "Que ensaio preliminar ela justifica?",
+            "a": "Rotas de rover ou drone e calibração de instrumentos sobre declividades comparáveis a {{res}} m, como passo anterior a câmaras térmicas e de vácuo, voos parabólicos e aceleradores de partículas."
+          },
+          "q3": {
+            "q": "O que falta para validar?",
+            "a": "Verificação em campo (rugosidade na escala da roda, granulometria, blocos); mais variáveis além de declividade e relevo; janelas maiores que {{km}} km; considerar que a semelhança depende da escala (W₁ {{w1}}° a 30 m, {{w60}}° a 60 m, {{w90}}° a 90 m: a reamostragem suaviza as declividades); e estudar à parte a lacuna irredutível: {{g}} g, ~0,6 kPa de CO₂, ~230 mSv/ano e ΔT ≈ {{dt}} K (referência REMS de Gale)."
+          }
+        }
+      }
+    }
   },
   "lab": {
     "tabs": {
@@ -1898,7 +2122,7 @@
         "balloon": "Um balão cheio aqui se expandiria {{x}} vezes",
         "vacuum": "Sem ar: nada segura o balão",
         "pampa": "Na pampa, na sua altitude: {{v}}",
-        "action": "Levar o balão",
+        "action": "Bombear",
         "why": "Com tão pouco ar, paraquedas, drones e o resfriamento de equipamentos funcionam de outro jeito. A pampa não reproduz isso.",
         "reference": "Assim fica o balão cheio aqui: é a referência"
       },
@@ -1939,7 +2163,122 @@
       "snapshot": "Dados locais do Ckepi: célula 83b224 (ERA5, NASA POWER), Jezero (MEDA/REMS), Shackleton (modelo)"
     },
     "missionCta": "Agora, a missão: encontrar em Antofagasta um lugar parecido com Jezero",
-    "missionButton": "Começar a missão"
+    "missionButton": "Começar a missão",
+    "bench": {
+      "label": "Bancada de testes 3D de {{param}}: Terra, Lua e Marte",
+      "hint": "Arraste a mesa para girá-la (ou use as setas do teclado). Toque em um mundo para ver a ciência por trás do número.",
+      "spin": "Dar uma volta",
+      "reset": "Vista inicial",
+      "close": "Fechar",
+      "openPop": "Ver a ciência de {{world}}",
+      "flat": "Seu navegador não consegue desenhar em 3D: aqui está a versão plana.",
+      "day": {
+        "live": "{{n}} dos seus dias",
+        "clock": "Relógio terrestre: {{h}} h",
+        "earth": "De um meio-dia ao seguinte passam 24 horas.",
+        "moon": "Um dia lunar dura cerca de 29,5 dias terrestres: perto de duas semanas de luz e duas de noite.",
+        "mars": "Um sol, o dia de Marte, dura uns 40 minutos a mais que o nosso."
+      }
+    },
+    "figure": {
+      "hint": "Toque um número para ver o que cada peça da máquina mede e por quê.",
+      "parts": "Peças da máquina",
+      "next": "Próxima peça",
+      "close": "Fechar",
+      "in": {
+        "earth": "na Terra",
+        "moon": "na Lua",
+        "mars": "em Marte"
+      },
+      "gravity": {
+        "scale": {
+          "title": "A balança de mola",
+          "value": "A mochila marca {{kg}} kg",
+          "text": "A mochila tem 10 kg de massa nos três mundos: isso não muda. O que muda é quanto o planeta a atrai, e é isso que estica a mola. A gravidade {{where}} é {{g}}.",
+          "extra": "Levantá-la custa menos, mas freá-la ou girá-la custa o mesmo que aqui: a inércia depende da massa, não do peso."
+        },
+        "launch": {
+          "title": "O lançador",
+          "value": "Sai a {{v}} m/s",
+          "text": "As três bolas saem com a mesma velocidade: a de um salto de 50 cm na Terra. Só uma coisa muda, a gravidade, e por isso a comparação é justa."
+        },
+        "jump": {
+          "title": "A marca de altura",
+          "value": "{{cm}} cm de altura · {{s}} s no ar",
+          "text": "Enquanto sobe, a gravidade freia a bola. Se ela a freia mais devagar, a bola chega mais alto e demora mais para voltar.",
+          "earth": "É o salto de referência: os outros dois mundos são comparados com ele.",
+          "other": "A gravidade {{where}} é {{x}} vezes menor, então a bola sobe {{x}} vezes mais alto e passa {{x}} vezes mais tempo no ar."
+        }
+      },
+      "air": {
+        "gauge": {
+          "title": "O manômetro",
+          "vacuum": "≈ 0 kPa: quase vácuo",
+          "earth": "Ao nível do mar o ar empurra com cerca de 101 kPa: é o peso de toda a atmosfera sobre você.",
+          "mars": "Marte tem menos de 1 % do ar da Terra, e quase todo é dióxido de carbono.",
+          "moon": "A Lua quase não tem atmosfera: para o balão, é vácuo.",
+          "armstrong": "Abaixo de uns 6 kPa a água ferve à temperatura do corpo: sem traje pressurizado ninguém pode sair."
+        },
+        "balloon": {
+          "title": "O balão",
+          "earth": "Seu tamanho de sempre",
+          "mars": "Tentaria crescer {{x}} vezes",
+          "moon": "Cresceria sem limite",
+          "text": "O ar de dentro empurra para fora e o de fora o aperta. Se fora há menos ar, o balão cresce até se equilibrar: com metade da pressão, o dobro do volume (lei de Boyle, a temperatura constante).",
+          "burst": "Estoura muito antes: o látex não aguenta tanto."
+        },
+        "pump": {
+          "title": "A bomba de vácuo",
+          "earth": "Não é preciso bombear: é o ar daqui",
+          "value": "Tira ar até {{v}}",
+          "text": "Cada bombeada tira ar da campânula até igualar a pressão de outro mundo. É assim que equipamentos e trajes espaciais são testados na Terra: em câmaras de vácuo."
+        }
+      },
+      "radiation": {
+        "dosimeter": {
+          "title": "O dosímetro",
+          "value": "{{dose}} mSv em um ano",
+          "earth": "A atmosfera e o campo magnético freiam quase toda a radiação que vem do espaço. Uma pessoa recebe em média {{dose}} por ano, e a maior parte vem do solo e do ar (radônio), não do espaço.",
+          "moon": "Sem ar nem campo magnético, as partículas chegam direto ao solo: {{dose}} em um ano, cerca de {{x}} vezes a dose média na Terra.",
+          "mars": "O ar fino freia só uma parte e Marte não tem um campo magnético global: {{dose}} em um ano, cerca de {{x}} vezes a dose média na Terra."
+        },
+        "shields": {
+          "title": "As camadas de ar e a bobina",
+          "value": "≈ {{col}} g/cm² de ar acima",
+          "none": "Nenhum ar acima",
+          "text": "As camadas sobre o detector são o ar que há acima, segundo a sua massa: a Terra tem cerca de 1033 g/cm², Marte cerca de 20 e a Lua nada. A bobina é o campo magnético global, que desvia muitas partículas carregadas.",
+          "earth": "A Terra tem as duas defesas: muito ar e um campo magnético global.",
+          "moon": "A Lua não tem nem ar nem campo magnético global: nada freia as partículas.",
+          "mars": "Marte só tem uma camada fina de ar e não tem campo magnético global."
+        },
+        "tokens": {
+          "title": "A bandeja de fichas",
+          "value": "Fichas em um ano: {{n}}",
+          "text": "Cada ficha vale 2,4 mSv: o que uma pessoa recebe em média na Terra em um ano. Contar fichas mostra quantos anos terrestres de radiação cabem em um só ano lá."
+        }
+      },
+      "swing": {
+        "thermometer": {
+          "title": "O termômetro de máxima e mínima",
+          "value": "{{v}} entre o dia e a noite",
+          "where": "Local: {{place}} {{kind}}",
+          "text": "Seus dois índices ficam marcando a temperatura mais alta da tarde e a mais baixa da noite. A distância entre eles é a oscilação do dia. Uma diferença vale o mesmo em kelvin e em graus Celsius."
+        },
+        "blanket": {
+          "title": "O cobertor de ar",
+          "earth": "O ar guarda parte do calor da tarde, então a noite não esfria tanto.",
+          "moon": "Sem ar para guardar o calor, o solo passa do sol pleno ao frio do espaço.",
+          "mars": "O ar é tão fino que guarda pouco calor: ao anoitecer esfria muito rápido."
+        },
+        "clock": {
+          "title": "O relógio do dia",
+          "earth": "Um dia dura 24 h",
+          "moon": "Um dia dura ≈ 29,5 dias terrestres",
+          "mars": "Um sol dura 24 h 39 min",
+          "text": "Quanto mais longa a noite, mais tempo o solo tem para esfriar. Na Lua a noite dura cerca de duas semanas."
+        }
+      }
+    }
   },
   "ai": {
     "seal": "AI-Generated",
@@ -2624,7 +2963,9 @@
       "earth": "Terra",
       "mars": "Marte",
       "done": "estação concluída",
-      "finish": "Certificado"
+      "finish": "Certificado",
+      "doneShort": "Feito",
+      "tapHint": "Toque em um ícone para viajar até essa estação."
     },
     "score": {
       "points": "pontos de ciência",
@@ -2728,5 +3069,92 @@
       "weatherStationTab": "Estação de radiação e ΔT"
     },
     "worldsTab": "Três mundos"
+  },
+  "exploreWall": {
+    "label": "Painel de exploração",
+    "bring": "Ver em destaque: {{title}}",
+    "next": "Próximo",
+    "nextAria": "Próximo bloco: {{title}}",
+    "hintWide": "Toque em um bloco para trazê-lo ao centro, ou arraste-o para organizar o seu painel.",
+    "hintNarrow": "Toque em um bloco para vê-lo em destaque.",
+    "tiles": {
+      "earth": "Onde a Terra se parece",
+      "planet": "Seu destino: {{site}}",
+      "alike": "O que se parece",
+      "score": "Quanto se parece",
+      "never": "O que nunca se parece",
+      "curiosity": "Você sabia?",
+      "places": "Outros lugares parecidos",
+      "lab": "Laboratório dos três mundos",
+      "science": "Olhar como cientista"
+    },
+    "short": {
+      "earth": "Terra",
+      "planet": "Destino",
+      "alike": "Se parece",
+      "score": "Semelhança",
+      "never": "Nunca igual",
+      "curiosity": "Você sabia?",
+      "places": "Outros lugares",
+      "lab": "Laboratório",
+      "science": "Científico"
+    },
+    "guide": {
+      "earth": "Cada hexágono é um pedaço da Terra. Os verdes se parecem muito com o terreno de {{site}}; os amarelos, em parte. Toque em um hexágono para compará-lo com o seu destino.",
+      "planet": "Este é {{site}}, o lugar que você quer estudar. Gire o globo com o dedo ou o mouse e toque em outro ponto para escolher um novo destino.",
+      "alike": "Aqui {{place}} e {{site}} mais se parecem. Essas condições servem para testar equipamentos e rotas antes de viajar.",
+      "score": "Três números resumem a comparação: o terreno, o clima e a semelhança total. Nenhum chega a 100 %: sempre restam diferenças.",
+      "never": "Nem o melhor lugar da Terra imita a gravidade, o ar ou a radiação de {{site}}. Isso se testa em laboratórios especiais.",
+      "curiosity": "Uma curiosidade calculada com os números desta comparação e um mini desafio para você se testar.",
+      "places": "Outros lugares da Terra que também se parecem com {{site}}. Toque em um para compará-lo no lugar de {{place}}.",
+      "lab": "No laboratório você sente a diferença: pula, levanta uma mochila e olha o céu na Terra, na Lua e em Marte.",
+      "science": "O modo científico mostra o modelo completo, a decomposição das variáveis, a incerteza e as fontes de cada dado."
+    },
+    "score": {
+      "terrainHint": "A forma do solo: relevo, inclinação e rochas.",
+      "climateHint": "O que o clima faz com a superfície: luz, frio e poeira.",
+      "overallHint": "Junta as duas leituras conforme o que você quer testar.",
+      "cell": "Célula H3 de resolução {{res}}",
+      "uncertainty": "incerteza ±{{value}}",
+      "sources": "dados: {{sources}}"
+    },
+    "places": {
+      "body": "Toque em outro lugar destacado da Terra para compará-lo com o seu destino.",
+      "where": "{{lat}}°, {{lon}}° · célula H3 de resolução {{res}}"
+    },
+    "lab": {
+      "body": "Pule, levante uma mochila e olhe o céu na Terra, na Lua e em Marte: você vai sentir o que nenhum lugar da Terra consegue imitar."
+    },
+    "science": {
+      "body": "O modo científico mostra o modelo, a decomposição das variáveis, a incerteza e todas as fontes de dados."
+    }
+  },
+  "privacy": {
+    "open": "Privacidade",
+    "badge": "Sem cookies, sem contas, sem publicidade.",
+    "title": "Sua privacidade no Ckepi",
+    "lead": "O Ckepi é usado sem cadastro. Não pedimos nome, e-mail nem idade, e não guardamos nada seu em nossos servidores.",
+    "items": {
+      "noAccount": "Sem contas: você explora e aprende sem informar nenhum dado pessoal.",
+      "noTracking": "Sem cookies, publicidade nem analítica: ninguém monta um perfil do que você faz.",
+      "local": "No seu navegador fica só o que você escolhe: idioma, tema claro ou escuro, modo de leitura, lugares fixados no mapa e se você fechou o guia. Nada sai do seu aparelho.",
+      "thirdParty": "O mapa pede imagens a servidores públicos (NASA GIBS, CARTO, Esri e EOX); como em qualquer visita na web, eles veem o endereço da sua conexão. A voz de «Ouvir» é a do seu navegador, que em alguns navegadores é gerada on-line.",
+      "ai": "A análise com IA envia ao OpenRouter só dados científicos do lugar escolhido, nunca dados seus."
+    },
+    "clear": "Apagar minhas preferências",
+    "cleared": "Pronto: este navegador não guarda mais preferências do Ckepi.",
+    "close": "Fechar"
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Esta página não existe",
+    "body": "Talvez o link tenha mudado ou tenha um erro. Pelo início você volta a explorar a Terra, a Lua e Marte.",
+    "home": "Voltar ao início",
+    "documentTitle": "Página não encontrada · Ckepi"
+  },
+  "appError": {
+    "title": "Algo saiu do lugar",
+    "body": "Uma parte do Ckepi falhou ao ser desenhada. Recarregue a página; suas preferências continuam lá.",
+    "reload": "Recarregar"
   }
 }

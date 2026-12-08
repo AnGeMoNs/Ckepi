@@ -5,8 +5,9 @@ import en from "./en.json";
 import es from "./es.json";
 import pt from "./pt.json";
 import type { SupportedLocale } from "../types/analog";
+import { savePreference } from "../utils/localPreferences";
 
-const LOCALE_STORAGE_KEY = "ckepi-lang";
+const LOCALE_STORAGE_KEY = "ckepi-lang" as const;
 const SUPPORTED_LOCALES: readonly SupportedLocale[] = ["es", "pt", "en"];
 
 const LOCALE_MAP: Record<SupportedLocale, string> = {
@@ -52,17 +53,21 @@ if (typeof document !== "undefined") {
   document.documentElement.lang = initialLanguage;
 }
 
-i18n.on("languageChanged", (lng) => {
+function onLanguageChosen(lng: string): void {
   const normalized = resolveSupportedLocale(lng) ?? "es";
   if (typeof document !== "undefined") {
     document.documentElement.lang = normalized;
   }
-  try {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, normalized);
-  } catch {
-    // Ignore storage access errors
-  }
-});
+  savePreference(LOCALE_STORAGE_KEY, normalized);
+}
+
+// Listen only once the startup language is applied: the language is stored when the person
+// picks one, never on a first visit (no storage without an explicit choice).
+if (i18n.isInitialized) {
+  i18n.on("languageChanged", onLanguageChosen);
+} else {
+  i18n.on("initialized", () => i18n.on("languageChanged", onLanguageChosen));
+}
 
 export function normalizeSupportedLocale(raw: string | null | undefined): SupportedLocale {
   return resolveSupportedLocale(raw) ?? "es";

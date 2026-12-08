@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -24,6 +25,11 @@ export default defineConfig({
     target: "es2020",
     chunkSizeWarningLimit: 1100,
     rollupOptions: {
+      // Two pages: the app, and the custom 404 the host serves for unknown paths.
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        notFound: fileURLToPath(new URL("./404.html", import.meta.url)),
+      },
       output: {
         manualChunks: {
           "react-vendor": ["react", "react-dom"],

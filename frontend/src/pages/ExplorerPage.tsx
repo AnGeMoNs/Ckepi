@@ -3,20 +3,18 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   GitCompareArrows,
-  RefreshCw,
   SearchX,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { fetchAiStatus } from "../api/client";
-import { ContextualCuriosityStrip } from "../components/learning/ContextualCuriosityStrip";
 import { ActionBar } from "../components/mission/ActionBar";
 import { ControlPanel } from "../components/mission/ControlPanel";
 import { ScientificHome } from "../components/mission/ScientificHome";
 import { VerifiedTerrainDemo } from "../components/mission/VerifiedTerrainDemo";
 import { DataConfidenceBanner } from "../components/mission/DataConfidenceBanner";
 import { UnexpectedDiscoverySpotlight } from "../components/mission/UnexpectedDiscoverySpotlight";
-import { StudentComparisonPanel } from "../components/student/StudentComparisonPanel";
+import { ExploreWall } from "../components/student/ExploreWall";
 import { StudentControlPanel } from "../components/student/StudentControlPanel";
 import { Button } from "../components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
@@ -28,6 +26,7 @@ import { WorldLab } from "../components/lab/WorldLab";
 import { Pictogram } from "../components/worlds/Pictograms";
 import { Drawer } from "../components/ui/Drawer";
 import { EmptyState } from "../components/ui/EmptyState";
+import { FloatingArt } from "../components/ui/FloatingChoice";
 import { MapSkeleton, PanelSkeleton } from "../components/ui/Skeleton";
 import { Toast, type ToastVariant } from "../components/ui/Toast";
 import { useAnalogAnalysis } from "../hooks/useAnalogAnalysis";
@@ -185,7 +184,7 @@ export function ExplorerPage({
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const showMapPage = isStudent || activeTab === "compare";
+  const showMapPage = !isStudent && activeTab === "compare";
   const showResultsPage = !isStudent && activeTab === "results";
   const showAnalysisPage = !isStudent && activeTab === "analysis";
   const workspacePage = isStudent ? "compare" : activeTab;
@@ -367,10 +366,10 @@ export function ExplorerPage({
       {(isStudent || activeTab !== "start") && <nav
         aria-label={t("nav.tabsLabel")}
         role="tablist"
-        className={`ckepi-liquid grid gap-1 rounded-3xl p-1.5 ${isStudent ? "grid-cols-3" : "grid-cols-5"}`}
+        className={`mx-auto grid w-full gap-2 sm:gap-4 ${isStudent ? "max-w-4xl grid-cols-3" : "max-w-6xl grid-cols-5"}`}
         onKeyDown={handleTabKeyDown}
       >
-        {navTabs.map((tab) => {
+        {navTabs.map((tab, index) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
@@ -384,7 +383,7 @@ export function ExplorerPage({
               tabIndex={active ? 0 : -1}
               onClick={() => navigatePage(tab.id)}
               className={tab.art
-                ? `relative flex min-h-[4.5rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[5rem] sm:text-sm ${active ? "text-content" : "text-content-muted hover:text-content"}`
+                ? `group relative flex min-h-[5.5rem] min-w-0 flex-col items-center justify-center gap-2 rounded-[1.75rem] px-1 py-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[7rem] sm:text-base ${active ? "text-content" : "text-content/75 hover:text-content"}`
                 : `flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm ${
                 active
                   ? "bg-accent text-accent-foreground shadow-sm"
@@ -393,9 +392,10 @@ export function ExplorerPage({
             >
               {tab.art ? (
                 <>
-                  {active && <motion.span layoutId="science-tab-lens" aria-hidden="true" className="ckepi-liquid ckepi-liquid-glow absolute inset-0 rounded-2xl" transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }} />}
-                  <motion.img src={tab.art} alt="" width={64} height={48} draggable={false} className="relative h-7 w-10 object-contain sm:h-9 sm:w-12" animate={reducedMotion ? undefined : { y: active ? -2 : 0, scale: active ? 1.08 : 0.94 }} transition={{ type: "spring", stiffness: 300, damping: 20 }} />
-                  <span className="relative max-w-full truncate">{tab.label}</span>
+                  <FloatingArt selected={active} glowId="explorer-tab-glow" index={index} artClassName="h-12 w-12 sm:h-16 sm:w-16" sparkleReach={44}>
+                    <img src={tab.art} alt="" width={96} height={72} draggable={false} className="h-full w-full object-contain drop-shadow-ckepi-logo" />
+                  </FloatingArt>
+                  <span className="ckepi-legible relative max-w-full truncate">{tab.label}</span>
                 </>
               ) : (
                 <>
@@ -469,11 +469,9 @@ export function ExplorerPage({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-break/40 bg-status-break/10 p-4 text-sm text-status-break"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{t(analysis.errorState.key, analysis.errorState.params)}</span>
           </div>
           <Button variant="secondary" onClick={() => void analysis.runAnalysis()}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             {t("controls.retry")}
           </Button>
         </div>
@@ -504,6 +502,87 @@ export function ExplorerPage({
       {showResultsPage && (!analysis.searchResult || analysis.searchResult.matches.length === 0) && <EmptyState icon={<SearchX className="h-6 w-6" aria-hidden="true" />} title={t(analysis.isLoading ? "controls.loading" : "controls.emptyTitle")} description={t(analysis.isLoading ? "controls.mapLoadingDescription" : "controls.emptyDescription")} actionLabel={t("sciencePages.compare")} onAction={() => navigatePage("compare")} />}
 
       <div className="space-y-6">
+        {isStudent && (
+          <section aria-labelledby="explore-student-title" className="space-y-10">
+            <div className="space-y-2 text-center">
+              <h2 id="explore-student-title" className="text-3xl font-bold text-content sm:text-4xl">{t("explore.mission.title")}</h2>
+              <p className="mx-auto max-w-2xl text-base text-content-muted sm:text-lg">{t("explore.mission.subtitle")}</p>
+            </div>
+            {controlPanelNode}
+            {analysis.comparison && analysis.searchResult ? (
+              <div id="section-student-comparison" className="scroll-mt-32">
+                <ExploreWall
+                  comparison={analysis.comparison}
+                  matches={analysis.searchResult.matches}
+                  body={params.selectedBody}
+                  activeSite={activeSite}
+                  busy={isUpdating}
+                  aiEnabled={aiEnabled}
+                  aiAnalysis={aiAnalysis}
+                  onAiAnalysisChange={setAiAnalysis}
+                  onSelectCell={(h3Index) => {
+                    setHasExploredMap(true);
+                    analysis.setSelectedH3(h3Index);
+                  }}
+                  onOpenLearn={() => setActiveTab("learn")}
+                  onSwitchToScientific={() => onChangeReadingMode?.("mission")}
+                  earthMap={
+                    <Suspense fallback={<MapSkeleton />}>
+                      <AnalogMap
+                        compact
+                        fill
+                        matches={analysis.searchResult.matches}
+                        totalEvaluated={analysis.searchResult.total_evaluated}
+                        selectedH3={analysis.selectedH3}
+                        selectedMatchOverride={analysis.comparison.match}
+                        theme={theme}
+                        readingMode={readingMode}
+                        probingCoords={analysis.probingCoords}
+                        isRefining={analysis.isRefining}
+                        earthDensity={analysis.earthDensity}
+                        onChangeEarthDensity={analysis.setEarthDensity}
+                        drilldownState={analysis.drilldownState}
+                        onSelectCell={(h3Index) => {
+                          setHasExploredMap(true);
+                          analysis.setSelectedH3(h3Index);
+                        }}
+                        onProbeCoordinate={(lat, lon) => {
+                          setHasExploredMap(true);
+                          void analysis.handleProbeCoordinate(lat, lon);
+                        }}
+                        onExitDrilldown={() => analysis.setDrilldownState(null)}
+                      />
+                    </Suspense>
+                  }
+                  planetMap={
+                    <Suspense fallback={<MapSkeleton />}>
+                      <PlanetaryMap
+                        fill
+                        body={params.selectedBody}
+                        sites={analysis.sites}
+                        theme={theme}
+                        activeTarget={activeSite ? { lat: activeSite.coordinates.lat, lon: activeSite.coordinates.lon, label: t(activeSite.name_key) } : null}
+                        probingPlanetCoords={analysis.probingPlanetCoords}
+                        onSelectBody={analysis.handleSelectBody}
+                        onSelectSite={(siteId) => {
+                          setHasConfigured(true);
+                          params.setCustomProbedSite(null);
+                          params.setSelectedSiteId(siteId);
+                        }}
+                        onProbePlanet={(body, lat, lon) => {
+                          setHasExploredMap(true);
+                          void analysis.handleProbePlanet(body, lat, lon);
+                        }}
+                      />
+                    </Suspense>
+                  }
+                />
+              </div>
+            ) : (
+              isInitialLoading && <PanelSkeleton heightClass="h-96" />
+            )}
+          </section>
+        )}
         {/* Render a single ControlPanel instance to avoid duplicate IDs and draft divergence */}
         {showMapPage && (isDesktop ? (
           <section aria-label={t("controls.drawerTitle")}>
@@ -684,38 +763,6 @@ export function ExplorerPage({
 
           </>}
 
-          {isStudent && analysis.comparison && (
-            <section
-              id="section-student-comparison"
-              className={`scroll-mt-32 transition-opacity ${
-                isUpdating ? "opacity-60" : "opacity-100"
-              }`}
-            >
-              <StudentComparisonPanel
-                comparison={analysis.comparison}
-                matches={analysis.searchResult?.matches ?? []}
-                activeSite={activeSite}
-                aiEnabled={aiEnabled}
-                aiAnalysis={aiAnalysis}
-                onAiAnalysisChange={setAiAnalysis}
-                onSelectCell={(h3Index) => {
-                  setHasExploredMap(true);
-                  analysis.setSelectedH3(h3Index);
-                }}
-                onOpenLearn={() => setActiveTab("learn")}
-                onSwitchToScientific={() => onChangeReadingMode?.("mission")}
-              />
-            </section>
-          )}
-
-          {isStudent && (
-            <ContextualCuriosityStrip
-              body={params.selectedBody}
-              activeSite={activeSite}
-              comparison={analysis.comparison}
-              onOpenLearn={() => setActiveTab("learn")}
-            />
-          )}
 
           {showResultsPage && analysis.searchResult && analysis.searchResult.matches.length > 0 && (
             <section

@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { getJezeroComparison } from "../../api/localData";
 import { CardboardButton } from "../ui/CardboardButton";
+import { PushButton } from "../ui/PushButton";
 import type { PlanetarySite } from "../../types/analog";
-import { Pictogram, type PictogramName } from "../worlds/Pictograms";
 import { ComparePractice } from "./ComparePractice";
 import { DecidePractice } from "./DecidePractice";
 import { DifferentPractice } from "./DifferentPractice";
@@ -31,21 +31,7 @@ const SCREENS: { id: ScreenId; stage: Stage }[] = [
 const LEVELS: Level[] = ["kid", "teen", "adult"];
 
 /** Mission stations: each practice is a badge; the last stop is the certificate. */
-const STATION_PICTO: Record<ScreenId, PictogramName> = {
-  observe: "observe",
-  measure: "measure",
-  compare: "compare",
-  different: "notSimilar",
-  decide: "decide",
-  questions: "research",
-};
-const PRACTICES: { id: PracticeId; pictogram: PictogramName }[] = [
-  { id: "observe", pictogram: "observe" },
-  { id: "measure", pictogram: "measure" },
-  { id: "compare", pictogram: "compare" },
-  { id: "different", pictogram: "notSimilar" },
-  { id: "decide", pictogram: "decide" },
-];
+const PRACTICES: { id: PracticeId }[] = [{ id: "observe" }, { id: "measure" }, { id: "compare" }, { id: "different" }, { id: "decide" }];
 /** Points for each decision card judged right. */
 const DECIDE_POINTS = 5;
 
@@ -152,31 +138,49 @@ export function Expedition({ sites, onOpenScience }: ExpeditionProps) {
         <p className="max-w-3xl text-lg leading-relaxed text-content-muted sm:text-xl">{t("expedition.lead")}</p>
       </header>
 
-      {/* Reading depth, never identity: nobody is asked their age. */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("expedition.levelLabel")}>
-        <span className="mr-1 text-base font-semibold">{t("expedition.levelLabel")}</span>
-        {LEVELS.map((key) => (
-          <CardboardButton key={key} tone={level === key ? "active" : "card"} aria-pressed={level === key} onClick={() => { if (key !== level) restart(key); }}>
-            {t(`expedition.levels.${key}`)}
-          </CardboardButton>
-        ))}
-      </div>
+      {/* Reading depth, never identity: nobody is asked their age. Same cardboard push buttons as
+          the rest of the mission; each says what the reading feels like, so a child, a teenager and
+          an adult can each pick their own. */}
+      <section aria-labelledby="expedition-level" className="space-y-3">
+        <h2 id="expedition-level" className="text-lg font-bold sm:text-xl">{t("expedition.levelTitle")}</h2>
+        <div role="radiogroup" aria-labelledby="expedition-level" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {LEVELS.map((key, i) => {
+            const active = level === key;
+            return (
+              <PushButton
+                key={key}
+                role="radio"
+                aria-checked={active}
+                tone={active ? "copper" : "salt"}
+                onClick={() => {
+                  if (!active) restart(key);
+                }}
+                className="w-full !flex-col !items-start !justify-start !gap-1 !px-5 !py-3.5 text-left"
+              >
+                <span className="flex w-full items-baseline justify-between gap-3">
+                  <span className="text-lg font-bold">{t(`expedition.levelNames.${key}`)}</span>
+                  <span className="text-sm font-semibold tabular-nums opacity-70">{i + 1}/3</span>
+                </span>
+                <span className="text-sm font-medium leading-snug opacity-90">{t(`expedition.levelHints.${key}`)}</span>
+              </PushButton>
+            );
+          })}
+        </div>
+      </section>
 
       {/* The mission route (Earth → Mars) and the score: badges and science points. */}
       <MissionRoute
-        stations={SCREENS.map((sc) => ({ id: sc.id, label: sc.id === "questions" ? t("steam.route.finish") : t(`expedition.steps.${sc.id}.name`), pictogram: STATION_PICTO[sc.id] }))}
+        stations={SCREENS.map((sc) => ({ id: sc.id, label: sc.id === "questions" ? t("steam.route.finish") : t(`expedition.steps.${sc.id}.name`) }))}
         current={index}
         earned={earned}
         onGo={go}
       />
-      <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-sm sm:text-base" aria-live="polite">
-        <span className="ckepi-liquid inline-flex min-h-11 items-center gap-2 rounded-full px-4">
-          <Pictogram name="research" className="h-5 w-5 text-accent" />
-          <motion.span key={points} initial={reduceMotion ? false : { scale: 1.4 }} animate={{ scale: 1 }} className="font-semibold tabular-nums">{points}</motion.span>
-          {t("steam.score.points")}
+      <div className="flex flex-wrap items-center justify-center gap-3 text-base" aria-live="polite">
+        <span className="ckepi-liquid inline-flex min-h-11 items-baseline gap-2 rounded-full px-5 py-2">
+          <motion.span key={points} initial={reduceMotion ? false : { scale: 1.4 }} animate={{ scale: 1 }} className="text-xl font-bold tabular-nums text-accent">{points}</motion.span>
+          <span className="font-semibold">{t("steam.score.points")}</span>
         </span>
-        <span className="ckepi-liquid inline-flex min-h-11 items-center gap-2 rounded-full px-4">
-          <Pictogram name="hexCell" className="h-5 w-5 text-accent" />
+        <span className="ckepi-liquid inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2 font-semibold tabular-nums">
           {t("steam.score.badges", { n: PRACTICES.filter((p) => earned.has(p.id)).length, total: PRACTICES.length })}
         </span>
       </div>
@@ -211,10 +215,10 @@ export function Expedition({ sites, onOpenScience }: ExpeditionProps) {
               transition={reduceMotion ? { duration: 0.15 } : { type: "spring", stiffness: 220, damping: 26 }}
               className="ckepi-liquid rounded-[2rem] p-4 sm:p-8"
             >
-              {screen.id === "observe" && <Predicted id="observe" data={data} choice={choices.observe} onChoose={choose}><ObservePractice data={data} level={level} /></Predicted>}
-              {screen.id === "measure" && <Predicted id="measure" data={data} choice={choices.measure} onChoose={choose}><MeasurePractice data={data} level={level} /></Predicted>}
-              {screen.id === "compare" && <Predicted id="compare" data={data} choice={choices.compare} onChoose={choose}><ComparePractice data={data} level={level} /></Predicted>}
-              {screen.id === "different" && <Predicted id="different" data={data} choice={choices.different} onChoose={choose}><DifferentPractice data={data} level={level} /></Predicted>}
+              {screen.id === "observe" && <Predicted id="observe" data={data} level={level} choice={choices.observe} onChoose={choose}><ObservePractice data={data} level={level} /></Predicted>}
+              {screen.id === "measure" && <Predicted id="measure" data={data} level={level} choice={choices.measure} onChoose={choose}><MeasurePractice data={data} level={level} /></Predicted>}
+              {screen.id === "compare" && <Predicted id="compare" data={data} level={level} choice={choices.compare} onChoose={choose}><ComparePractice data={data} level={level} /></Predicted>}
+              {screen.id === "different" && <Predicted id="different" data={data} level={level} choice={choices.different} onChoose={choose}><DifferentPractice data={data} level={level} /></Predicted>}
               {screen.id === "decide" && <DecidePractice data={data} level={level} answers={decisions} onAnswer={(card, value) => {
                 if (decisions[card] !== undefined) return;
                 const updated = { ...decisions, [card]: value };
@@ -237,7 +241,7 @@ export function Expedition({ sites, onOpenScience }: ExpeditionProps) {
                     onOpenScience={onOpenScience}
                     onRestart={() => restart()}
                   />
-                  <QuestionsPanel data={data} onOpenScience={onOpenScience} onRestart={() => restart()} />
+                  <QuestionsPanel data={data} level={level} onOpenScience={onOpenScience} onRestart={() => restart()} />
                 </div>
               )}
             </motion.div>
@@ -261,8 +265,8 @@ export function Expedition({ sites, onOpenScience }: ExpeditionProps) {
 }
 
 /** A practice behind its "predict first" question (when the practice has one). */
-function Predicted({ id, data, choice, onChoose, children }: { id: PracticeId; data: ExpeditionData; choice: string | undefined; onChoose: (id: PracticeId, option: string, right: boolean) => void; children: ReactNode }) {
-  const prediction = usePrediction(id, data);
+function Predicted({ id, data, level, choice, onChoose, children }: { id: PracticeId; data: ExpeditionData; level: Level; choice: string | undefined; onChoose: (id: PracticeId, option: string, right: boolean) => void; children: ReactNode }) {
+  const prediction = usePrediction(id, data, level);
   if (!prediction) return <>{children}</>;
   return (
     <PredictChallenge id={id} prediction={prediction} choice={choice} onChoose={(option, right) => onChoose(id, option, right)}>

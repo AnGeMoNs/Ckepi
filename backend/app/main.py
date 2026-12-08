@@ -44,6 +44,7 @@ from app.engine.analog_matcher import (
 from app.engine.causal_decomposer import compute_breakage_index, decompose_planetary_site
 from app.engine.mission_advisor import resolve_profile_weights
 from app.engine.terrain_statistics import compute_terrain_distribution_comparison, warm_real_comparisons
+from app.http_guards import RequestBodyLimitMiddleware, SecurityHeadersMiddleware
 from app.etl.earth_api import probe_earth_location
 from app.etl.http_utils import create_async_http_client, create_http_client
 from app.etl.geology_and_habitability import (
@@ -102,7 +103,9 @@ class AppState:
         self.ai_cache: OrderedDict[str, MissionAiAnalysisResponse] = OrderedDict()
         self.ai_inflight: dict[str, asyncio.Future[MissionAiAnalysisResponse]] = {}
         self.probe_timestamps: dict[str, list[float]] = {}
+        self.probe_global_timestamps: dict[str, list[float]] = {}
         self.ai_timestamps: dict[str, list[float]] = {}
+        self.ai_global_timestamps: dict[str, list[float]] = {}
         self.heavy_timestamps: dict[str, list[float]] = {}
         self.heavy_global_timestamps: dict[str, list[float]] = {}
         self.write_lock = threading.Lock()
@@ -146,12 +149,19 @@ def _enforce_sliding_window_rate_limit(
 
 
 def _enforce_probe_rate_limit(request: Request) -> None:
-    """Rate limiter for live external API probes."""
+    """Per-client and global budget for live external API probes."""
     _enforce_sliding_window_rate_limit(
         request,
         state.probe_timestamps,
         settings.probe_rate_limit_per_min,
         "errors.rate_limited",
+    )
+    _enforce_sliding_window_rate_limit(
+        request,
+        state.probe_global_timestamps,
+        settings.probe_global_rate_limit_per_min,
+        "errors.rate_limited",
+        bucket_key="*",
     )
 
 
@@ -173,12 +183,19 @@ def _enforce_heavy_rate_limit(request: Request) -> None:
 
 
 def _enforce_ai_rate_limit(request: Request) -> None:
-    """Dedicated rate limiter for uncached OpenRouter LLM synthesis requests."""
+    """Per-client and global budget for uncached OpenRouter LLM synthesis requests."""
     _enforce_sliding_window_rate_limit(
         request,
         state.ai_timestamps,
         settings.ai_rate_limit_per_min,
         "errors.ai_rate_limited",
+    )
+    _enforce_sliding_window_rate_limit(
+        request,
+        state.ai_global_timestamps,
+        settings.ai_global_rate_limit_per_min,
+        "errors.ai_rate_limited",
+        bucket_key="*",
     )
 
 
@@ -253,14 +270,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Order, outermost first: security headers → CORS → body size cap → gzip → routes
+# (Starlette wraps the last middleware added around the others). A 413 still carries CORS and
+# security headers, and oversized bodies are refused before any JSON parsing.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(RequestBodyLimitMiddleware, max_bytes=lambda: settings.max_request_body_bytes)
+# No accounts, cookies or sessions: browsers never send credentials, and only the methods and
+# the one header the client uses are allowed cross-origin.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 def _get_site_or_404(site_id: str) -> PlanetarySite:
@@ -1010,6 +1034,9 @@ def get_ai_status() -> MissionAiStatusResponse:
     "/api/v1/mission/ai-analysis",
     response_model=MissionAiAnalysisResponse,
     responses={204: {"description": "No cached AI analysis available for cache_only request"}},
+    # The decomposition and matching below run before any cache lookup: same CPU budget as the
+    # other heavy endpoints, on top of the dedicated LLM limit.
+    dependencies=[Depends(_enforce_heavy_rate_limit)],
 )
 async def generate_mission_ai_analysis(
     payload: MissionAiAnalysisRequest,

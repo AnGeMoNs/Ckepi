@@ -82,8 +82,7 @@ export function WorldsHero({ sites }: WorldsHeroProps) {
   return (
     <section aria-labelledby="worlds-hero-title" className="space-y-5">
       <div className="max-w-3xl">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-accent">{t("worldsHero.kicker")}</p>
-        <h1 id="worlds-hero-title" className="mt-1 text-3xl font-bold leading-tight text-content sm:text-4xl">
+        <h1 id="worlds-hero-title" className="text-3xl font-bold leading-tight text-content sm:text-4xl">
           {t("worldsHero.title")}
         </h1>
         <p className="mt-2 text-base text-content-muted sm:text-lg">{t("worldsHero.subtitle")}</p>

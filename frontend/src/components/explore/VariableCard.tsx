@@ -4,28 +4,9 @@ import { formatNumber, formatPercent } from "../../i18n";
 import type { VariableOrigin } from "../../types/analog";
 import { Badge } from "../ui/Badge";
 import { InfoTooltip } from "../ui/InfoTooltip";
-import { ParamIcon, type ParamIconName } from "../ui/ParamIcon";
+import { ParamIcon } from "../ui/ParamIcon";
+import { variableArt } from "../ui/variableArt";
 import { widthClass } from "./ScoreGauge";
-
-/** Cardboard illustration for each variable (same family as the rest of Explorar). */
-const VARIABLE_ART: Record<string, ParamIconName> = {
-  topographic_roughness: "relief",
-  slope_deg: "slope",
-  thermal_inertia: "soil",
-  surface_albedo: "solar",
-  solar_flux_wm2: "solar",
-  subsurface_ice_frac: "water",
-  aridity_index: "vegetation",
-  relative_humidity_pct: "water",
-  uv_irradiance_index: "radiation",
-  vegetation_lai_proxy: "vegetation",
-  diurnal_temp_amplitude_k: "temperature",
-  nocturnal_cooling_k_hr: "temperature",
-  mean_surface_temp_k: "temperature",
-  surface_wind_ms: "wind",
-  aeolian_dust_flux: "wind",
-  ice_sublimation_rate: "water",
-};
 
 interface VariableCardProps {
   varKey: string;
@@ -60,7 +41,7 @@ export function VariableCard({ varKey, target, origin, weight, onWeightChange, m
   return (
     <div className={`ckepi-liquid flex flex-col rounded-3xl p-4 ${weight > 0 ? "" : "opacity-60"}`}>
       <div className="flex items-start gap-3">
-        <ParamIcon name={VARIABLE_ART[varKey] ?? "relief"} className="h-11 w-11 drop-shadow-ckepi-logo" />
+        <ParamIcon name={variableArt(varKey)} className="h-11 w-11 drop-shadow-ckepi-logo" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-1">
             <span className="text-sm font-bold leading-snug text-content">{t(`variables.${varKey}.label`)}</span>

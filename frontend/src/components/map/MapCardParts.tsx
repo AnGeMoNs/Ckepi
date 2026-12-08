@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CardHeader, CardTitle } from "../ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/Card";
 import { Pictogram } from "../worlds/Pictograms";
 
 /**
@@ -74,4 +74,22 @@ export function MapLegendItem({ dotClass, children }: { dotClass: string; childr
       {children}
     </span>
   );
+}
+
+/**
+ * Outer shell of a map: its own liquid card, or (fill) a bare column that fills a block of the
+ * Explorar wall, so a map is never a card inside a card.
+ */
+export function MapShell({ fill, className, liquid = false, children }: { fill: boolean; className: string; liquid?: boolean; children: ReactNode }) {
+  if (fill) return <div className="map-panel flex h-full min-h-0 flex-col gap-3">{children}</div>;
+  return (
+    <Card variant={liquid ? "liquid" : undefined} className={className}>
+      {children}
+    </Card>
+  );
+}
+
+export function MapBody({ fill, children }: { fill: boolean; children: ReactNode }) {
+  if (fill) return <div className="flex min-h-0 flex-1 flex-col gap-3">{children}</div>;
+  return <CardContent className="space-y-3">{children}</CardContent>;
 }

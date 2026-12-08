@@ -24,6 +24,8 @@ export interface WorldFacts {
   radiationMsvYr: SourcedValue;
   /** Length of the solar day, hours. */
   solarDayH: SourcedValue;
+  /** Obliquity to orbit (tilt of the spin axis), degrees. */
+  obliquityDeg: SourcedValue;
 }
 
 export const STANDARD_G = 9.80665;
@@ -34,6 +36,7 @@ export const WORLD_FACTS: Record<WorldId, WorldFacts> = {
     pressureMbar: { value: 1014, source: "nssdca" },
     radiationMsvYr: { value: 2.4, source: "unscear" },
     solarDayH: { value: 24.0, source: "nssdca" },
+    obliquityDeg: { value: 23.44, source: "nssdca" },
   },
   moon: {
     gravityMs2: { value: 1.62, source: "nssdca" },
@@ -41,12 +44,14 @@ export const WORLD_FACTS: Record<WorldId, WorldFacts> = {
     pressureMbar: { value: 3e-12, source: "nssdca" },
     radiationMsvYr: { value: 380, source: "reitz2012" },
     solarDayH: { value: 708.7, source: "nssdca" },
+    obliquityDeg: { value: 6.68, source: "nssdca" },
   },
   mars: {
     gravityMs2: { value: 3.71, source: "nssdca" },
     pressureMbar: { value: 6.36, source: "nssdca" },
     radiationMsvYr: { value: 230, source: "hassler2014" },
     solarDayH: { value: 24.66, source: "nssdca" },
+    obliquityDeg: { value: 25.19, source: "nssdca" },
   },
 };
 

@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { CardboardButton } from "../ui/CardboardButton";
 import { LearnCutout, type CutoutName } from "../ui/LearnCutout";
 import { useSpeech } from "../../hooks/useSpeech";
-import { Pictogram, type PictogramName } from "../worlds/Pictograms";
 import type { Level, PracticeId } from "./types";
 
 const CUTOUT: Partial<Record<PracticeId, CutoutName>> = {
@@ -16,7 +15,6 @@ const CUTOUT: Partial<Record<PracticeId, CutoutName>> = {
 interface PracticeShellProps {
   id: PracticeId;
   level: Level;
-  pictogram: PictogramName;
   /** Interpolation values for the level text (real numbers from the snapshot). */
   params?: Record<string, string>;
   /** Technical source line(s), shown on demand. */
@@ -28,9 +26,9 @@ interface PracticeShellProps {
  * Common frame of a practice: what to do (one text per reading level), read-aloud,
  * the interactive piece, the job that does this step, and the source behind the numbers.
  */
-export function PracticeShell({ id, level, pictogram, params, source, children }: PracticeShellProps) {
+export function PracticeShell({ id, level, params, source, children }: PracticeShellProps) {
   const { t } = useTranslation();
-  const { available, speaking, speak, stop } = useSpeech();
+  const { available, speaking, problem, speak, stop } = useSpeech();
   const base = `expedition.steps.${id}`;
   const title = t(`${base}.title`);
   const text = t(`${base}.text.${level}`, params);
@@ -41,29 +39,25 @@ export function PracticeShell({ id, level, pictogram, params, source, children }
   return (
     <article className="flex flex-col gap-5" aria-labelledby={`practice-${id}`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="ckepi-cardboard inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
-            <Pictogram name={pictogram} className="h-7 w-7" />
-          </span>
-          <div>
-            <p className="text-base font-semibold text-accent">{t(`${base}.name`)}</p>
-            <h2 id={`practice-${id}`} className="text-2xl font-bold leading-tight sm:text-3xl">
-              {title}
-            </h2>
-          </div>
+        <h2 id={`practice-${id}`} className="min-w-0 flex-1 text-2xl font-bold leading-tight text-balance sm:text-3xl">
+          {title}
+        </h2>
+        <div className="flex flex-col items-end gap-1">
+          {available && (
+            <CardboardButton
+              tone={speaking ? "active" : "card"}
+              onClick={() => (speaking ? stop() : speak(`${title}. ${text}`))}
+              aria-pressed={speaking}
+            >
+              {speaking ? t("expedition.stopListening") : t("expedition.listen")}
+            </CardboardButton>
+          )}
+          {problem && (
+            <p role="status" className="max-w-xs text-right text-sm text-content-muted">
+              {t("expedition.noVoice")}
+            </p>
+          )}
         </div>
-        {available ? (
-          <CardboardButton
-            tone={speaking ? "active" : "card"}
-            onClick={() => (speaking ? stop() : speak(`${title}. ${text}`))}
-            aria-pressed={speaking}
-          >
-            <Pictogram name="listen" className="h-5 w-5" />
-            {speaking ? t("expedition.stopListening") : t("expedition.listen")}
-          </CardboardButton>
-        ) : (
-          <p className="max-w-xs text-sm text-content-muted">{t("expedition.noVoice")}</p>
-        )}
       </header>
 
       <div className="flex items-start gap-4">

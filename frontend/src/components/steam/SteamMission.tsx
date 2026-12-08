@@ -6,7 +6,6 @@ import type { PlanetarySite } from "../../types/analog";
 import { Expedition } from "../expedition/Expedition";
 import { PaperPlanetImage } from "../ui/PaperPlanetImage";
 import { PushButton } from "../ui/PushButton";
-import { Pictogram } from "../worlds/Pictograms";
 
 interface SteamMissionProps {
   sites: PlanetarySite[];
@@ -37,18 +36,16 @@ export function SteamMission({ sites, onOpenScience, onOpenWorlds }: SteamMissio
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 150, damping: 22 }}
       >
-        <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_1fr]">
+        <div className="grid items-center gap-8 lg:grid-cols-[1.5fr_1fr]">
           <div className="text-center lg:text-left">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-accent">{t("steam.hero.kicker")}</p>
-            <h1 id="steam-hero-title" className="mt-2 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">{t("steam.hero.title")}</h1>
+            <h1 id="steam-hero-title" className="text-3xl font-bold leading-tight tracking-tight text-balance sm:text-4xl 2xl:text-5xl">{t("steam.hero.title")}</h1>
             <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-content-muted sm:text-xl lg:mx-0">{t("steam.hero.lead")}</p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
-              <PushButton tone="copper" onClick={startMission} className="min-h-16 px-7 text-lg">
-                <Pictogram name="rover" className="h-6 w-6" />
+            {/* Two equal doors: same size side by side, full width when stacked on a phone. */}
+            <div className="mx-auto mt-8 grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2 lg:mx-0">
+              <PushButton tone="copper" onClick={startMission} className="w-full !min-h-[3.75rem] !text-lg">
                 {t("steam.hero.start")}
               </PushButton>
-              <PushButton tone="ink" onClick={onOpenWorlds} className="min-h-16 px-7 text-lg">
-                <Pictogram name="globe" className="h-6 w-6" />
+              <PushButton tone="ink" onClick={onOpenWorlds} className="w-full !min-h-[3.75rem] !text-lg">
                 {t("steam.hero.lab")}
               </PushButton>
             </div>
@@ -65,7 +62,7 @@ export function SteamMission({ sites, onOpenScience, onOpenWorlds }: SteamMissio
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ delay: reduceMotion ? 0 : 0.2 + i * 0.15, type: "spring", stiffness: 160, damping: 14 }}
               >
-                <PaperPlanetImage planet={world} className={i === 1 ? "h-20 w-20 sm:h-24 sm:w-24" : "h-24 w-24 sm:h-32 sm:w-32"} />
+                <PaperPlanetImage planet={world} className={i === 1 ? "h-20 w-20 sm:h-24 sm:w-24 lg:h-20 lg:w-20 2xl:h-24 2xl:w-24" : "h-24 w-24 sm:h-32 sm:w-32 lg:h-28 lg:w-28 2xl:h-32 2xl:w-32"} />
               </motion.span>
             ))}
           </div>

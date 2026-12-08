@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AnatomyFigure } from "../ui/AnatomyFigure";
 import { CardboardButton } from "../ui/CardboardButton";
 import { useNumberFormat } from "./format";
+import { useLevelText } from "./levelText";
 import { PracticeShell } from "./PracticeShell";
 import { TerrainSource } from "./TerrainSource";
 import type { ExpeditionData, Level } from "./types";
@@ -22,29 +23,56 @@ interface ComparePracticeProps {
 export function ComparePractice({ data, level }: ComparePracticeProps) {
   const { t } = useTranslation();
   const fmt = useNumberFormat();
+  const lt = useLevelText(level);
+  const say = (key: string, params?: Record<string, string>) => lt.text(`expedition.steps.compare.${key}`, `compare.${key}`, params);
   const [earth, setEarth] = useState<Earth>("pampa");
-  const slope = data.candidateTerrain.slope_distribution;
+  const terrain = data.candidateTerrain;
+  const slope = terrain.slope_distribution;
   const earthDensity = earth === "pampa" ? slope.earth_density : slope.control_yungay_density;
   const maxDensity = Math.max(...slope.planetary_density, ...slope.earth_density, ...slope.control_yungay_density, 1e-9);
   const n = slope.bin_centers.length;
   const slot = W / n;
   const bar = slot * 0.4;
   const [lo, hi] = slope.w1_ci_95;
+  // Simple keeps one decimal; the interval is still shown, in words.
+  const digits = level === "kid" ? 1 : 2;
 
   const params = {
-    w1: fmt(slope.wasserstein_distance),
-    lo: fmt(lo),
-    hi: fmt(hi),
-    yungay: fmt(slope.control_yungay_w1),
+    w1: fmt(slope.wasserstein_distance, digits),
+    lo: fmt(lo, digits),
+    hi: fmt(hi, digits),
+    yungay: fmt(slope.control_yungay_w1, digits),
   };
 
+  // Técnico only: the second distance, how the interval was built, and whether it holds at 60–90 m.
+  const at = (m: number) => terrain.scale_sensitivity.find((p) => p.resolution_m === m);
+  const coarse = [at(60), at(90)];
+  const technical = [
+    lt.extra("compare.ks", {
+      ks: fmt(slope.ks_statistic),
+      kslo: fmt(slope.ks_ci_95[0]),
+      kshi: fmt(slope.ks_ci_95[1]),
+      yks: fmt(slope.control_yungay_ks),
+    }),
+    lt.extra("compare.method", {
+      iters: fmt(terrain.bootstrap_iterations, 0),
+      px: fmt(terrain.block_bootstrap_size_px, 0),
+      blockM: fmt(terrain.block_bootstrap_size_px * terrain.common_resolution_m, 0),
+      km: fmt(terrain.window_size_km, 0),
+      res: fmt(terrain.common_resolution_m, 0),
+    }),
+    coarse[0] && coarse[1]
+      ? lt.extra("compare.sensitivity", { w1: params.w1, w60: fmt(coarse[0].slope_wasserstein_deg), w90: fmt(coarse[1].slope_wasserstein_deg) })
+      : null,
+  ].filter((line): line is string => line !== null);
+
   return (
-    <PracticeShell id="compare" level={level} pictogram="compare" params={params} source={<TerrainSource terrain={data.candidateTerrain} />}>
+    <PracticeShell id="compare" level={level} params={params} source={<TerrainSource terrain={data.candidateTerrain} />}>
       <div className="ckepi-paper-card rounded-2xl p-4 sm:p-6">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("expedition.steps.compare.legendEarth")}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={say("legendEarth")}>
           {(["pampa", "yungay"] as const).map((key) => (
             <CardboardButton key={key} tone={earth === key ? "active" : "card"} aria-pressed={earth === key} onClick={() => setEarth(key)}>
-              {t(`expedition.steps.compare.${key}`)}
+              {say(key)}
             </CardboardButton>
           ))}
         </div>
@@ -66,20 +94,25 @@ export function ComparePractice({ data, level }: ComparePracticeProps) {
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-content-muted">
           <span className="inline-flex items-center gap-2">
             <span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm bg-planet-mars" />
-            {t("expedition.steps.compare.legendJezero")}
+            {say("legendJezero")}
             <span aria-hidden="true" className="ml-3 inline-block h-3 w-3 rounded-sm bg-ckepi-sulfur" />
-            {t(`expedition.steps.compare.${earth}`)}
+            {say(earth)}
           </span>
-          <span>{t("expedition.steps.compare.axis")}</span>
+          <span>{say("axis")}</span>
         </div>
 
-        <p className="mt-4 font-mono text-xl font-semibold" aria-live="polite">
-          {earth === "pampa"
-            ? t("expedition.steps.compare.result", params)
-            : t("expedition.steps.compare.resultNoCi", { w1: params.yungay })}
+        <p className="mt-4 text-xl font-semibold tabular-nums" aria-live="polite">
+          {earth === "pampa" ? say("result", params) : say("resultNoCi", { w1: params.yungay })}
         </p>
-        <p className="text-base text-content-muted">{t("expedition.steps.compare.closer")}</p>
-        <p className="mt-3 text-lg font-semibold text-accent">{t("expedition.steps.compare.winner")}</p>
+        <p className="text-base text-content-muted">{say("closer")}</p>
+        {technical.length > 0 && (
+          <ul className="mt-3 space-y-1 text-base tabular-nums text-content-muted">
+            {technical.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-lg font-semibold text-accent">{say("winner")}</p>
       </div>
       <div className="mt-6">
         <AnatomyFigure name="slope-machine" title={t("science.machine.title")} />

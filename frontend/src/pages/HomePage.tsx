@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PrivacyNoticeButton } from "../components/layout/SiteFooter";
 import { CardboardButton } from "../components/ui/CardboardButton";
 import { SHOW_AI_WATERMARKS } from "../config/aiDisclosure";
 import { PaperPlanetImage } from "../components/ui/PaperPlanetImage";
@@ -265,7 +266,10 @@ export function HomePage({ onEnter }: HomePageProps) {
         ) : (
           <span />
         )}
-        <span className="max-w-md text-right">{t("home.credits")}</span>
+        <span className="flex flex-wrap items-center justify-end gap-3">
+          <span className="max-w-md text-right">{t("home.credits")}</span>
+          <PrivacyNoticeButton className="!px-3 !text-sm" />
+        </span>
       </div>
     </main>
   );

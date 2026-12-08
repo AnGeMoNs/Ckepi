@@ -391,6 +391,51 @@ input[type="range"]:active::-webkit-slider-thumb {
   .ckepi-dialog-center[open] { animation: none; }
 }
 
+/* ── A choice without a card: the chosen cardboard piece floats over a pool of light, and a
+   thin ring of light orbits it (the same sulfur/copper/salt sweep as the liquid-glass rim). ── */
+.ckepi-orbit-glow {
+  position: absolute;
+  inset: -16%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(var(--color-accent) / 0.3), rgb(var(--color-accent) / 0.12) 60%, transparent 100%);
+}
+.dark .ckepi-orbit-glow {
+  background: radial-gradient(closest-side, rgb(255 242 215 / 0.28), rgb(232 160 128 / 0.16) 58%, transparent 100%);
+}
+.ckepi-orbit-glow::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--ckepi-sweep),
+    rgb(var(--color-accent) / 0) 0deg,
+    rgb(var(--color-accent) / 0) 140deg,
+    rgb(228 237 131 / 0.75) 205deg,
+    rgb(var(--color-accent) / 0.95) 265deg,
+    rgb(255 242 215 / 0.95) 310deg,
+    rgb(var(--color-accent) / 0) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ckepi-sweep 3.6s linear infinite;
+}
+/* Four-point star for the selection sparkle. */
+.ckepi-glint {
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+/* Text that sits straight on the illustrated backdrop (no card behind it): a soft halo in the
+   page colour keeps it readable over light salt flats and dark sky alike. */
+.ckepi-legible { text-shadow: 0 0 6px rgb(255 249 237 / 0.95), 0 0 14px rgb(255 249 237 / 0.8); }
+.dark .ckepi-legible { text-shadow: 0 1px 2px rgb(16 31 36 / 0.95), 0 0 14px rgb(16 31 36 / 0.85); }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-orbit-glow::before { animation: none; --ckepi-sweep: 300deg; }
+}
+
 /* Liquid range: a glass groove and a copper bead with a soft halo. */
 .ckepi-range { -webkit-appearance: none; appearance: none; background: transparent; }
 .ckepi-range::-webkit-slider-runnable-track { height: 0.5rem; border-radius: 9999px; background: linear-gradient(90deg, rgb(var(--color-accent) / 0.55), rgb(var(--color-glass-edge) / 0.14)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35); }
@@ -507,4 +552,262 @@ button:focus-visible .ckepi-pictogram-badge,
   .ckepi-steam-card:hover .ckepi-pictogram-badge {
     transform: none;
   }
+}
+
+/* ── Fibonacci wall (Explorar Mundos) ─────────────────────────────────────
+   Takya's camera wall adapted to Ckepi: an 8×8 grid on a 16:9 frame tiled
+   5-3-3-2-2-1-1-1-1 plus a 3×3 guide corner, so every block keeps the frame's
+   proportion. Blocks glide between places; a dragged block glides from where it
+   was dropped. Narrow screens read the same pieces top to bottom. */
+.ckepi-wall {
+  --wall-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2rem;
+  padding: 0.5rem;
+  border: 1px solid rgb(var(--color-glass-edge) / 0.14);
+  background:
+    radial-gradient(70% 55% at 12% 8%, rgb(var(--color-glass-edge) / 0.1), transparent 60%),
+    linear-gradient(160deg, rgb(var(--color-glass-fill) / 0.5), rgb(var(--color-glass-fill) / 0.28));
+  box-shadow: inset 0 1px 0 rgb(var(--color-glass-edge) / 0.25), 0 30px 60px -36px rgb(var(--color-glass-shadow) / 0.85);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+}
+.ckepi-wall-aurora { position: absolute; inset: -20%; z-index: -1; pointer-events: none; filter: blur(80px); opacity: 0.5; }
+.ckepi-wall-aurora i { position: absolute; width: 55%; height: 55%; border-radius: 9999px; }
+.ckepi-wall-aurora i:nth-child(1) { left: 0; top: 5%; background: rgb(var(--color-world-mars) / 0.45); }
+.ckepi-wall-aurora i:nth-child(2) { right: 0; top: 30%; background: rgb(var(--color-world-moon) / 0.22); }
+.ckepi-wall-aurora i:nth-child(3) { right: 8%; bottom: -8%; background: rgb(var(--color-world-earth) / 0.3); }
+
+.ckepi-wall-cell, .ckepi-wall-guide { min-width: 0; }
+@media (max-width: 1023.98px) {
+  .ckepi-wall-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .ckepi-wall-cell[data-slot="0"] { grid-column: 1 / -1; order: 0; }
+  .ckepi-wall-cell[data-slot="0"][data-fill="true"] { height: min(72vh, 36rem); min-height: 24rem; }
+  .ckepi-wall-guide { grid-column: 1 / -1; order: 1; }
+  .ckepi-wall-cell[data-slot="1"], .ckepi-wall-cell[data-slot="2"] { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+  .ckepi-wall-cell[data-slot="1"] { order: 2; }
+  .ckepi-wall-cell[data-slot="2"] { order: 3; }
+  .ckepi-wall-cell[data-slot="3"] { order: 4; }
+  .ckepi-wall-cell[data-slot="4"] { order: 5; }
+  .ckepi-wall-cell[data-slot="5"] { order: 6; }
+  .ckepi-wall-cell[data-slot="6"] { order: 7; }
+  .ckepi-wall-cell[data-slot="7"] { order: 8; }
+  .ckepi-wall-cell[data-slot="8"] { order: 9; }
+  .ckepi-wall-cell[data-size="1"] { aspect-ratio: 4 / 3; }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .ckepi-wall-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ckepi-wall-cell[data-slot="1"], .ckepi-wall-cell[data-slot="2"] { grid-column: span 2 / span 2; }
+}
+@media (min-width: 1024px) {
+  .ckepi-wall { max-width: calc((100dvh - 6rem) * 16 / 9); margin-inline: auto; }
+  .ckepi-wall-grid { display: block; position: relative; aspect-ratio: 16 / 9; }
+  .ckepi-wall-cell, .ckepi-wall-guide { position: absolute; padding: 0.375rem; }
+  .ckepi-wall-cell {
+    z-index: 2;
+    touch-action: pan-y;
+    transition: left 0.9s var(--wall-ease), top 0.9s var(--wall-ease), width 0.9s var(--wall-ease),
+      height 0.9s var(--wall-ease), transform 0.9s var(--wall-ease);
+  }
+  .ckepi-wall-cell[data-slot="0"] { z-index: 5; left: 0; top: 0; width: 62.5%; height: 62.5%; }
+  .ckepi-wall-cell[data-slot="1"] { left: 62.5%; top: 0; width: 37.5%; height: 37.5%; }
+  .ckepi-wall-cell[data-slot="2"] { left: 0; top: 62.5%; width: 37.5%; height: 37.5%; }
+  .ckepi-wall-cell[data-slot="3"] { left: 62.5%; top: 37.5%; width: 25%; height: 25%; }
+  .ckepi-wall-cell[data-slot="4"] { left: 37.5%; top: 62.5%; width: 25%; height: 25%; }
+  .ckepi-wall-cell[data-slot="5"] { left: 87.5%; top: 37.5%; width: 12.5%; height: 12.5%; }
+  .ckepi-wall-cell[data-slot="6"] { left: 87.5%; top: 50%; width: 12.5%; height: 12.5%; }
+  .ckepi-wall-cell[data-slot="7"] { left: 37.5%; top: 87.5%; width: 12.5%; height: 12.5%; }
+  .ckepi-wall-cell[data-slot="8"] { left: 50%; top: 87.5%; width: 12.5%; height: 12.5%; }
+  .ckepi-wall-guide { left: 62.5%; top: 62.5%; width: 37.5%; height: 37.5%; }
+  /* While dragging, the block follows the finger at once (no eased transform). */
+  .ckepi-wall-cell[data-dragging="true"] {
+    z-index: 50;
+    cursor: grabbing;
+    transition: left 0.9s var(--wall-ease), top 0.9s var(--wall-ease), width 0.9s var(--wall-ease), height 0.9s var(--wall-ease);
+  }
+}
+.ckepi-wall-tile { transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s var(--wall-ease); }
+.ckepi-wall-cell[data-target="true"] .ckepi-wall-tile { border-color: rgb(var(--color-accent) / 0.9); box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.45); }
+button.ckepi-wall-tile:hover { transform: translateY(-2px); }
+.ckepi-wall-cell[data-dragging="true"] .ckepi-wall-tile { transform: scale(1.03) rotate(-1deg); box-shadow: 0 28px 50px -20px rgb(var(--color-glass-shadow) / 0.9); }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-wall-cell, .ckepi-wall-cell[data-dragging="true"], .ckepi-wall-tile { transition: none; }
+  button.ckepi-wall-tile:hover, .ckepi-wall-cell[data-dragging="true"] .ckepi-wall-tile { transform: none; }
+}
+/* Small blocks scale their art and words with the block itself (container units). */
+button.ckepi-wall-tile { container-type: size; }
+.ckepi-wall-art { width: auto; aspect-ratio: 1 / 1; flex-shrink: 0; object-fit: contain; filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.5)); }
+.ckepi-wall-art-1 { height: 48cqh; }
+.ckepi-wall-art-2 { height: 56cqh; }
+.ckepi-wall-art-3 { height: 36cqh; }
+.ckepi-wall-word-1 { font-size: clamp(0.68rem, 13cqh, 0.95rem); line-height: 1.15; }
+
+/* ── Cut-paper space (404 page) ───────────────────────────────────────────
+   Ink cardboard, a copper planet horizon and two drifting star fields. */
+.ckepi-space-rail {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2rem;
+  border: 1px solid rgb(255 242 215 / 0.16);
+  background-color: rgb(12 24 28);
+  background-image:
+    radial-gradient(60% 80% at 12% 0%, rgb(232 160 128 / 0.22), transparent 60%),
+    radial-gradient(50% 70% at 92% 20%, rgb(228 237 131 / 0.12), transparent 60%),
+    url('/img/paper/paper-card-ink.webp');
+  background-size: auto, auto, 256px 256px;
+  box-shadow: inset 0 1px 0 rgb(255 242 215 / 0.18), 0 26px 54px -32px rgb(0 0 0 / 0.85);
+}
+.ckepi-space-rail::before,
+.ckepi-space-rail::after { content: ""; position: absolute; pointer-events: none; z-index: -1; }
+/* Stars: two repeating fields at different sizes drift at different speeds (parallax). */
+.ckepi-space-rail::before {
+  inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 22%, rgb(255 242 215 / 0.95), transparent 70%),
+    radial-gradient(1.2px 1.2px at 58% 12%, rgb(255 242 215 / 0.8), transparent 70%),
+    radial-gradient(1px 1px at 82% 48%, rgb(228 237 131 / 0.85), transparent 70%),
+    radial-gradient(1.4px 1.4px at 34% 64%, rgb(255 242 215 / 0.7), transparent 70%),
+    radial-gradient(1px 1px at 72% 80%, rgb(232 160 128 / 0.9), transparent 70%),
+    radial-gradient(1.8px 1.8px at 44% 36%, rgb(255 242 215 / 0.55), transparent 70%),
+    radial-gradient(1px 1px at 92% 18%, rgb(255 242 215 / 0.8), transparent 70%);
+  background-size: 260px 150px, 260px 150px, 260px 150px, 260px 150px, 260px 150px, 410px 230px, 410px 230px;
+  animation: ckepi-stars-drift 90s linear infinite;
+}
+/* A cardboard planet horizon (copper, corrugated) the rail is laid on. */
+.ckepi-space-rail::after {
+  left: -15%;
+  right: -15%;
+  bottom: -88%;
+  height: 120%;
+  border-radius: 50%;
+  background-color: rgb(156 66 45 / 0.55);
+  background-image: url('/img/paper/paper-strip-corrugated.webp');
+  background-size: 180px auto;
+  background-blend-mode: multiply;
+  box-shadow: 0 -2px 0 rgb(255 242 215 / 0.28), 0 -18px 40px -10px rgb(232 160 128 / 0.35);
+}
+@keyframes ckepi-stars-drift {
+  to { background-position: -260px 0, -260px 0, -260px 0, -260px 0, -260px 0, -410px 0, -410px 0; }
+}
+/* Full-page variant (404): no card frame, and the planet horizon sits low, under the content. */
+.ckepi-space-page { border-radius: 0; border: 0; box-shadow: none; }
+.ckepi-space-page::after { bottom: -106%; }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-space-rail::before { animation: none; }
+}
+
+/* ── Mission route (Aprender) ─────────────────────────────────────────────
+   The station icons float with no card in a night sky over the Moon (the decorative AI
+   illustration ckepi-el-limite-honesto, cropped to its sky and the lit crater rim), joined by a
+   dotted line that turns copper up to the current station. Always night: the component carries
+   the `dark` class in both themes. */
+.ckepi-route-sky {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2rem;
+  background-color: rgb(5 7 13);
+}
+.ckepi-route-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+  user-select: none;
+}
+/* Crop: on every width the whole Earth stays in the sky, the crater rim only at the bottom right. */
+@media (min-width: 640px) { .ckepi-route-art { object-position: 50% 30%; } }
+.ckepi-route-sky::before,
+.ckepi-route-sky::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* A veil, so the icons and their names read well over the lit crater rim. */
+.ckepi-route-sky::before {
+  background:
+    radial-gradient(120% 90% at 50% 40%, transparent 40%, rgb(5 7 13 / 0.45)),
+    linear-gradient(180deg, rgb(5 7 13 / 0.15), rgb(5 7 13 / 0.35) 60%, rgb(5 7 13 / 0.65));
+}
+/* Near stars drifting slowly over the still sky of the picture. */
+.ckepi-route-sky::after {
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 22%, rgb(255 242 215 / 0.9), transparent 70%),
+    radial-gradient(1.2px 1.2px at 58% 12%, rgb(255 242 215 / 0.75), transparent 70%),
+    radial-gradient(1px 1px at 82% 48%, rgb(228 237 131 / 0.8), transparent 70%),
+    radial-gradient(1.4px 1.4px at 34% 64%, rgb(232 160 128 / 0.8), transparent 70%);
+  background-size: 260px 150px;
+  animation: ckepi-stars-drift 120s linear infinite;
+}
+/* The line: salt dots for the whole trip, copper for the stretch travelled, a spark at its head. */
+.ckepi-route-line { fill: none; stroke: rgb(255 242 215 / 0.75); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 10; }
+.ckepi-route-lit { fill: none; stroke: rgb(232 160 128); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 4px rgb(232 160 128 / 0.9)); }
+.ckepi-route-spark { fill: rgb(255 242 215); filter: drop-shadow(0 0 3px rgb(255 242 215)) drop-shadow(0 0 8px rgb(232 160 128)); }
+/* Mask stops: the line fades out near each icon instead of ending in a hard circle. */
+.ckepi-route-mask-hide { stop-color: rgb(0 0 0); }
+.ckepi-route-mask-show { stop-color: rgb(255 255 255); }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-route-sky::after { animation: none; }
+}
+
+/* ── Scroll areas: no grey system bar. A thin see-through thumb, and the content fades out at the
+   edge where more is hidden, so it reads as "there is more" without any extra control. ── */
+@property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-bottom { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.ckepi-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--color-accent) / 0.45) transparent;
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+  transition: --fade-top 0.3s ease, --fade-bottom 0.3s ease;
+}
+.ckepi-scroll[data-more-above="true"] { --fade-top: 2rem; }
+.ckepi-scroll[data-more-below="true"] { --fade-bottom: 3rem; }
+/* Browsers without scrollbar-color (older Safari) */
+.ckepi-scroll::-webkit-scrollbar { width: 6px; }
+.ckepi-scroll::-webkit-scrollbar-track { background: transparent; }
+.ckepi-scroll::-webkit-scrollbar-thumb { border-radius: 9999px; background: rgb(var(--color-accent) / 0.45); }
+.ckepi-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-scroll { transition: none; }
+}
+
+/* ── 3D test bench (Learn): a deep-space stage; the WebGL canvas draws the table on top. ── */
+.ckepi-bench {
+  isolation: isolate;
+  touch-action: pan-y;
+  border: 1px solid rgb(255 242 215 / 0.14);
+  background-color: rgb(12 24 28);
+  background-image:
+    radial-gradient(55% 70% at 12% 0%, rgb(232 160 128 / 0.2), transparent 60%),
+    radial-gradient(45% 60% at 90% 10%, rgb(228 237 131 / 0.1), transparent 60%),
+    radial-gradient(90% 60% at 50% 115%, rgb(24 58 58 / 0.95), transparent 70%);
+  box-shadow: inset 0 1px 0 rgb(255 242 215 / 0.16), 0 26px 54px -32px rgb(0 0 0 / 0.85);
+}
+.ckepi-bench::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 22%, rgb(255 242 215 / 0.95), transparent 70%),
+    radial-gradient(1.2px 1.2px at 58% 12%, rgb(255 242 215 / 0.8), transparent 70%),
+    radial-gradient(1px 1px at 82% 48%, rgb(228 237 131 / 0.85), transparent 70%),
+    radial-gradient(1.4px 1.4px at 34% 64%, rgb(255 242 215 / 0.7), transparent 70%),
+    radial-gradient(1px 1px at 72% 80%, rgb(232 160 128 / 0.9), transparent 70%),
+    radial-gradient(1.8px 1.8px at 44% 36%, rgb(255 242 215 / 0.55), transparent 70%),
+    radial-gradient(1px 1px at 92% 18%, rgb(255 242 215 / 0.8), transparent 70%);
+  background-size: 260px 150px, 260px 150px, 260px 150px, 260px 150px, 260px 150px, 410px 230px, 410px 230px;
+  animation: ckepi-stars-drift 120s linear infinite;
+}
+.ckepi-bench:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.85), 0 26px 54px -32px rgb(0 0 0 / 0.85); }
+@media (prefers-reduced-motion: reduce) {
+  .ckepi-bench::before { animation: none; }
 }

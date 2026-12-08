@@ -1,9 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CopernicusNotice } from "../components/ui/CopernicusNotice";
+import { PushButton } from "../components/ui/PushButton";
+import { useSpeech } from "../hooks/useSpeech";
 import { PaperCutBackground, type PaperCutScene } from "../components/ui/PaperCutBackground";
 
 const STEPS: { key: string; scene: PaperCutScene }[] = [
@@ -18,26 +19,20 @@ interface IntroStoryPageProps {
 }
 
 export function IntroStoryPage({ onEnter }: IntroStoryPageProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const reduceMotion = Boolean(useReducedMotion());
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [speaking, setSpeaking] = useState(false);
+  const { available: canSpeak, speaking, problem: voiceProblem, speak, stop } = useSpeech();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const step = STEPS[index];
   const isLast = index === STEPS.length - 1;
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-    if (canSpeak) window.speechSynthesis.cancel();
-    setSpeaking(false);
-  }, [index, canSpeak]);
-
-  useEffect(() => () => {
-    if (canSpeak) window.speechSynthesis.cancel();
-  }, [canSpeak]);
+    stop();
+  }, [index, stop]);
 
   const go = (next: number) => {
     if (next < 0 || next >= STEPS.length) return;
@@ -46,20 +41,11 @@ export function IntroStoryPage({ onEnter }: IntroStoryPageProps) {
   };
 
   const toggleSpeech = () => {
-    if (!canSpeak) return;
     if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
+      stop();
       return;
     }
-    const text = [t(`story.${step.key}.title`), t(`story.${step.key}.body`)].join(". ");
-    const utterance = new SpeechSynthesisUtterance(text);
-    const lang = i18n.language.slice(0, 2);
-    utterance.lang = lang === "pt" ? "pt-BR" : lang === "en" ? "en-US" : "es-CL";
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(utterance);
-    setSpeaking(true);
+    speak([t(`story.${step.key}.title`), t(`story.${step.key}.body`)].join(". "));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -141,48 +127,27 @@ export function IntroStoryPage({ onEnter }: IntroStoryPageProps) {
                 )}
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => go(index - 1)}
-                    disabled={index === 0}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-full border border-ckepi-salt/40 px-5 font-semibold transition hover:bg-ckepi-salt/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ckepi-copper disabled:opacity-40"
-                  >
-                    <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                  <PushButton tone="ink" onClick={() => go(index - 1)} disabled={index === 0}>
                     {t("story.back")}
-                  </button>
+                  </PushButton>
                   {isLast ? (
-                    <button
-                      type="button"
-                      onClick={onEnter}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-full bg-ckepi-copper px-6 font-bold text-ckepi-ink shadow-ckepi-glow transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ckepi-salt/70"
-                    >
+                    <PushButton tone="copper" onClick={onEnter} className="!px-7">
                       {t("story.enter")}
-                      <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                    </button>
+                    </PushButton>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => go(index + 1)}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-full bg-ckepi-copper px-6 font-bold text-ckepi-ink transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ckepi-salt/70"
-                    >
+                    <PushButton tone="copper" onClick={() => go(index + 1)} className="!px-7">
                       {t("story.next")}
-                      <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                    </button>
+                    </PushButton>
                   )}
                   {canSpeak && (
-                    <button
-                      type="button"
-                      onClick={toggleSpeech}
-                      aria-pressed={speaking}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-full px-4 font-medium text-ckepi-salt/90 transition hover:bg-ckepi-salt/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ckepi-copper"
-                    >
-                      {speaking ? (
-                        <VolumeX className="h-5 w-5" aria-hidden="true" />
-                      ) : (
-                        <Volume2 className="h-5 w-5" aria-hidden="true" />
-                      )}
+                    <PushButton tone="salt" onClick={toggleSpeech} aria-pressed={speaking}>
                       {speaking ? t("story.stopListening") : t("story.listen")}
-                    </button>
+                    </PushButton>
+                  )}
+                  {voiceProblem && (
+                    <p role="status" className="max-w-xs text-sm text-ckepi-salt/80">
+                      {t("expedition.noVoice")}
+                    </p>
                   )}
                 </div>
               </motion.section>

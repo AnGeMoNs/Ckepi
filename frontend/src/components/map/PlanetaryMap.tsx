@@ -14,8 +14,7 @@ import type {
   ThemeMode,
 } from "../../types/analog";
 import { Badge } from "../ui/Badge";
-import { Card, CardContent } from "../ui/Card";
-import { MAP_OPTION_FIELD, MapCardHeading, MapLegendItem, MapOptionsMenu, MapZoomControls } from "./MapCardParts";
+import { MAP_OPTION_FIELD, MapBody, MapCardHeading, MapLegendItem, MapOptionsMenu, MapShell, MapZoomControls } from "./MapCardParts";
 
 interface PlanetaryMapProps {
   body: PlanetaryBody;
@@ -26,6 +25,8 @@ interface PlanetaryMapProps {
   onSelectBody: (body: PlanetaryBody) => void;
   onSelectSite: (siteId: string) => void;
   onProbePlanet: (body: PlanetaryBody, lat: number, lon: number) => void;
+  /** Fill a block of the Explorar wall: no own card or heading, the globe takes the free height. */
+  fill?: boolean;
 }
 
 const SPHERE_RADIUS = 1.0;
@@ -58,6 +59,7 @@ export function PlanetaryMap({
   onSelectBody,
   onSelectSite,
   onProbePlanet,
+  fill = false,
 }: PlanetaryMapProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -371,8 +373,8 @@ export function PlanetaryMap({
   };
 
   return (
-    <Card variant="liquid" className="map-panel !rounded-[2rem]">
-      <MapCardHeading art={`/img/planets/ckepi-planet-${body}.webp`} title={t("explore.maps.globeTitle")} subtitle={t("explore.maps.globeSubtitle")}>
+    <MapShell fill={fill} liquid className="map-panel !rounded-[2rem]">
+      {!fill && <MapCardHeading art={`/img/planets/ckepi-planet-${body}.webp`} title={t("explore.maps.globeTitle")} subtitle={t("explore.maps.globeSubtitle")}>
         <MapOptionsMenu>
           <label className="flex flex-col gap-1 text-xs font-semibold text-content-muted">
             {t("explore.maps.layer")}
@@ -410,10 +412,10 @@ export function PlanetaryMap({
             ))}
           </div>
         </MapOptionsMenu>
-      </MapCardHeading>
+      </MapCardHeading>}
 
-      <CardContent className="space-y-3">
-        <div className="relative h-[22rem] w-full overflow-hidden rounded-3xl border border-border-subtle/60 bg-ckepi-space sm:h-[30rem]">
+      <MapBody fill={fill}>
+        <div className={`relative w-full overflow-hidden rounded-3xl border border-border-subtle/60 bg-ckepi-space ${fill ? "min-h-[16rem] flex-1" : "h-[22rem] sm:h-[30rem]"}`}>
           <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
           <MapZoomControls onZoomIn={() => handleZoom(0.78)} onZoomOut={() => handleZoom(1.28)} onReset={handleFocusTarget} />
@@ -444,7 +446,7 @@ export function PlanetaryMap({
             </Badge>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </MapBody>
+    </MapShell>
   );
 }

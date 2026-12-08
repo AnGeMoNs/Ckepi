@@ -11,7 +11,10 @@ SITE_ID_MAX_LENGTH = 80
 SITE_ID_PATTERN = r"^[A-Za-z0-9_.:-]+$"
 H3_INDEX_PATTERN = r"^[0-9a-fA-F]{15,16}$"
 WEIGHTS_JSON_MAX_LENGTH = 2000
-SiteId = Annotated[str, Field(min_length=1, max_length=SITE_ID_MAX_LENGTH, pattern=SITE_ID_PATTERN)]
+# Catalog context a client may attach to an AI analysis (it reaches the LLM prompt).
+AI_CATALOG_MAX_PRODUCTS = 200
+AI_CATALOG_MAX_CHARS = 8000
+SiteId =Annotated[str, Field(min_length=1, max_length=SITE_ID_MAX_LENGTH, pattern=SITE_ID_PATTERN)]
 # Loose bound only: endpoints validate cell ids with h3 and answer their own structured 400.
 H3CellText = Annotated[str, Field(min_length=1, max_length=32)]
 
@@ -535,6 +538,19 @@ class MissionAiAnalysisRequest(BaseModel):
     @classmethod
     def _val_ai_min_sim(cls, v: dict[str, float] | None) -> dict[str, float] | None:
         return _validate_unit_dict(v, _VALID_ALL_VARS)
+
+    @field_validator("catalog_context")
+    @classmethod
+    def _val_ai_catalog(cls, v: MultiAgencyCatalogResponse | None) -> MultiAgencyCatalogResponse | None:
+        # Client-supplied text that reaches the LLM prompt: keep it the size a real catalog has.
+        if v is None:
+            return v
+        if len(v.products) > AI_CATALOG_MAX_PRODUCTS:
+            raise ValueError("catalog_context lists too many products")
+        parts = (v.geology, v.subsurface, v.habitability, v.regolith_simulant)
+        if sum(len(part.model_dump_json()) for part in parts if part is not None) > AI_CATALOG_MAX_CHARS:
+            raise ValueError("catalog_context is too large")
+        return v
 
 
 class MissionAiAnalysisResponse(MissionAiStructuredPayload):

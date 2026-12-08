@@ -287,7 +287,7 @@ def test_openrouter_grounded_fallback_and_multilevel_cache(
         assert "Formacion Atacama" in user_msg
         assert "gravity_g" in user_msg
 
-        # 2. Second request hits L1 LRU cache (no extra OpenRouter call)
+        # 2. Second request with the same context hits L1 LRU cache (no extra OpenRouter call)
         res2 = client.post(
             "/api/v1/mission/ai-analysis",
             json={
@@ -296,10 +296,27 @@ def test_openrouter_grounded_fallback_and_multilevel_cache(
                 "test_profile": "rover_mobility",
                 "reading_mode": "mission",
                 "locale": "es",
+                "catalog_context": catalog.model_dump(),
             },
         )
         assert res2.status_code == 200
         assert res2.json()["cached"] is True
+        assert call_counter["count"] == 2
+
+        # 2b. The catalog context is client-supplied and reaches the prompt, so it is part of the
+        # cache key: a request without it is never served that analysis (no cache poisoning).
+        res2b = client.post(
+            "/api/v1/mission/ai-analysis",
+            json={
+                "site_id": "mars_jezero_crater",
+                "earth_cell_h3": "837b59fffffffff",
+                "test_profile": "rover_mobility",
+                "reading_mode": "mission",
+                "locale": "es",
+                "cache_only": True,
+            },
+        )
+        assert res2b.status_code == 204
         assert call_counter["count"] == 2
 
         # 3. Clear L1 LRU and verify L2 DuckDB cache hit even with cache_only=True
@@ -312,6 +329,7 @@ def test_openrouter_grounded_fallback_and_multilevel_cache(
                 "test_profile": "rover_mobility",
                 "reading_mode": "mission",
                 "locale": "es",
+                "catalog_context": catalog.model_dump(),
                 "cache_only": True,
             },
         )

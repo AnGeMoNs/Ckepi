@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatNumber } from "../../i18n";
-import type { ExpeditionData, PracticeId } from "../expedition/types";
-import { Pictogram } from "../worlds/Pictograms";
+import { useLevelText } from "../expedition/levelText";
+import type { ExpeditionData, Level, PracticeId } from "../expedition/types";
 
 /** Points for a right prediction. */
 export const PREDICT_POINTS = 10;
 
 interface Prediction {
+  question: string;
   options: { id: string; label: string }[];
   answer: string;
   explanation: string;
@@ -17,63 +18,93 @@ interface Prediction {
 
 /** Mars gravity in g (CLAUDE.md, rule 1); the catalogue value is preferred when present. */
 const MARS_G_FALLBACK = 0.38;
+/** Standard gravity in m/s² (CGPM 1901), to turn g into newtons for the Técnico level. */
+const STANDARD_GRAVITY = 9.80665;
+const BACKPACK_KG = 10;
 
 /**
  * One "predict before you look" question per practice, answered from the same real snapshot
- * the practice uses — never a made-up number.
+ * the practice uses — never a made-up number. The reading level changes the wording, never the data.
  */
-export function usePrediction(id: PracticeId, data: ExpeditionData): Prediction | null {
-  const { t, i18n } = useTranslation();
+export function usePrediction(id: PracticeId, data: ExpeditionData, level: Level): Prediction | null {
+  const { i18n } = useTranslation();
+  const lt = useLevelText(level);
   const fmt = (v: number, d = 2) => formatNumber(v, i18n.language, d);
   const terrain = data.candidateTerrain;
   const base = `steam.predict.${id}`;
+  const own = `predict.${id}`;
+  const say = (key: string, params?: Record<string, string>) => lt.text(`${base}.${key}`, `${own}.${key}`, params);
+  // Simple reads degrees with one decimal; the comparison (and the right answer) uses the full values.
+  const d = level === "kid" ? 1 : 2;
   if (id === "observe") {
     const range = (xs: number[]) => (xs.length ? Math.max(...xs) - Math.min(...xs) : 0);
     const pampa = range(terrain.earth_profile_elev_m);
     const jezero = range(terrain.planetary_profile_elev_m);
     return {
+      question: say("q"),
       options: [
-        { id: "pampa", label: t(`${base}.pampa`) },
-        { id: "jezero", label: t(`${base}.jezero`) },
+        { id: "pampa", label: say("pampa") },
+        { id: "jezero", label: say("jezero") },
       ],
       answer: pampa >= jezero ? "pampa" : "jezero",
-      explanation: t(`${base}.explain`, { pampa: fmt(pampa, 0), jezero: fmt(jezero, 0) }),
+      explanation: say("explain", { pampa: fmt(pampa, 0), jezero: fmt(jezero, 0), res: fmt(terrain.common_resolution_m, 0) }),
     };
   }
   if (id === "measure") {
-    const scale = terrain.scale_sensitivity[0];
+    const scale = terrain.scale_sensitivity.find((p) => p.resolution_m === 30) ?? terrain.scale_sensitivity[0];
     if (!scale) return null;
     return {
+      question: say("q"),
       options: [
-        { id: "pampa", label: t(`${base}.pampa`) },
-        { id: "jezero", label: t(`${base}.jezero`) },
+        { id: "pampa", label: say("pampa") },
+        { id: "jezero", label: say("jezero") },
       ],
       answer: scale.earth_slope_median_deg > scale.planetary_slope_median_deg ? "pampa" : "jezero",
-      explanation: t(`${base}.explain`, { pampa: fmt(scale.earth_slope_median_deg), jezero: fmt(scale.planetary_slope_median_deg) }),
+      explanation: say("explain", {
+        pampa: fmt(scale.earth_slope_median_deg, d),
+        jezero: fmt(scale.planetary_slope_median_deg, d),
+        pampaP90: fmt(scale.earth_slope_p90_deg),
+        jezeroP90: fmt(scale.planetary_slope_p90_deg),
+      }),
     };
   }
   if (id === "compare") {
     const slope = terrain.slope_distribution;
     return {
+      question: say("q"),
       options: [
-        { id: "pampa", label: t(`${base}.pampa`) },
-        { id: "yungay", label: t(`${base}.yungay`) },
+        { id: "pampa", label: say("pampa") },
+        { id: "yungay", label: say("yungay") },
       ],
       answer: slope.wasserstein_distance <= slope.control_yungay_w1 ? "pampa" : "yungay",
-      explanation: t(`${base}.explain`, { pampa: fmt(slope.wasserstein_distance), yungay: fmt(slope.control_yungay_w1) }),
+      explanation: say("explain", {
+        pampa: fmt(slope.wasserstein_distance, d),
+        yungay: fmt(slope.control_yungay_w1, d),
+        lo: fmt(slope.w1_ci_95[0]),
+        hi: fmt(slope.w1_ci_95[1]),
+        ks: fmt(slope.ks_statistic),
+        yks: fmt(slope.control_yungay_ks),
+      }),
     };
   }
   if (id === "different") {
     const g = data.sites.find((s) => s.site_id === "mars_jezero_crater")?.variables.breakage.gravity_g ?? MARS_G_FALLBACK;
-    const felt = 10 * g;
+    const felt = BACKPACK_KG * g;
     return {
+      question: say("q", { g: fmt(g) }),
       options: [
-        { id: "low", label: t(`${base}.low`, { v: fmt(felt, 0) }) },
-        { id: "same", label: t(`${base}.same`) },
-        { id: "high", label: t(`${base}.high`, { v: fmt(10 / g, 0) }) },
+        { id: "low", label: say("low", { v: fmt(felt, 0) }) },
+        { id: "same", label: say("same") },
+        { id: "high", label: say("high", { v: fmt(BACKPACK_KG / g, 0) }) },
       ],
       answer: "low",
-      explanation: t(`${base}.explain`, { g: fmt(g), v: fmt(felt, 1) }),
+      explanation: say("explain", {
+        g: fmt(g),
+        v: fmt(felt, 1),
+        gms2: fmt(g * STANDARD_GRAVITY),
+        n: fmt(BACKPACK_KG * g * STANDARD_GRAVITY, 0),
+        ne: fmt(BACKPACK_KG * STANDARD_GRAVITY, 0),
+      }),
     };
   }
   return null;
@@ -100,14 +131,10 @@ export function PredictChallenge({ id, prediction, choice, onChoose, children }:
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby={`predict-${id}`} className={`ckepi-liquid rounded-3xl p-5 sm:p-6 ${answered ? "" : "ckepi-liquid-glow"}`}>
-        <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-accent">
-          <Pictogram name="observe" className="h-5 w-5" />
-          {t("steam.predict.kicker")}
-        </p>
-        <h3 id={`predict-${id}`} className="mt-2 text-xl font-bold leading-snug sm:text-2xl">{t(`steam.predict.${id}.q`)}</h3>
+        <h3 id={`predict-${id}`} className="text-xl font-bold leading-snug sm:text-2xl">{prediction.question}</h3>
         {!answered && <p className="mt-1 text-base text-content-muted">{t("steam.predict.hint")}</p>}
 
-        <div role="group" aria-label={t(`steam.predict.${id}.q`)} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div role="group" aria-labelledby={`predict-${id}`} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {prediction.options.map((option) => {
             const picked = choice === option.id;
             const isAnswer = option.id === prediction.answer;
@@ -122,7 +149,6 @@ export function PredictChallenge({ id, prediction, choice, onChoose, children }:
                 whileTap={reduceMotion || answered ? undefined : { scale: 0.97 }}
                 className={`ckepi-push ckepi-push-${tone} min-h-16 w-full text-lg disabled:cursor-default disabled:opacity-100 ${answered && !isAnswer && !picked ? "opacity-50" : ""}`}
               >
-                {answered && isAnswer && <Pictogram name="check" className="h-6 w-6" />}
                 {option.label}
               </motion.button>
             );

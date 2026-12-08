@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { Pictogram } from "../worlds/Pictograms";
 
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -29,7 +28,6 @@ export function ActionBar({
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-content-muted">
         {isUpdating && (
           <Badge variant="accent">
-            <Pictogram name="replay" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
             {t("controls.updating")}
           </Badge>
         )}
@@ -46,8 +44,7 @@ export function ActionBar({
           onClick={onOpenMobileSettings}
           className="col-span-2 xl:hidden"
         >
-          <Pictogram name="tune" className="h-4 w-4" />
-          <span>{t("controls.openSettings")}</span>
+          {t("controls.openSettings")}
         </Button>
 
         <Button
@@ -56,18 +53,12 @@ export function ActionBar({
           onClick={onRefreshApis}
           className="w-full sm:w-auto"
         >
-          <Pictogram name="replay" className={`h-4 w-4 shrink-0 ${isRefreshing ? "animate-spin motion-reduce:animate-none" : ""}`} />
           <span className="truncate">
             {isRefreshing ? t("controls.refreshing") : t("controls.refreshApis")}
           </span>
         </Button>
 
         <Button variant="secondary" onClick={onShareLink} className="w-full sm:w-auto">
-          {copiedLink ? (
-            <Pictogram name="check" className="h-4 w-4 shrink-0 text-status-valid" />
-          ) : (
-            <Pictogram name="share" className="h-4 w-4 shrink-0" />
-          )}
           <span className="truncate">
             {copiedLink ? t("controls.copiedLink") : t("controls.shareLink")}
           </span>

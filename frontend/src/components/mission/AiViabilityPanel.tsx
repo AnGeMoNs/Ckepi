@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pictogram } from "../worlds/Pictograms";
 
 import { ApiClientError, requestMissionAiAnalysis } from "../../api/client";
 import { formatTimestamp, normalizeSupportedLocale } from "../../i18n";
@@ -175,18 +174,19 @@ export function AiViabilityPanel({
     }
   };
 
+  // Without the optional assistant there is nothing to show (and no developer note in the product).
+  if (!aiEnabled && !analysis) return null;
+
   const formattedGeneratedAt = analysis
     ? formatTimestamp(new Date(analysis.generated_at), lang)
     : null;
 
   return (
-    <div className="rounded-2xl border border-border-subtle/50 bg-surface/30 p-4 space-y-4">
+    <section className="space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Pictogram name="research" className="h-4 w-4 shrink-0 text-accent" />
-          <h3 className="text-sm font-semibold text-content">{t("mission.ai.title")}</h3>
-          <Badge variant="accent">{t("mission.ai.badge")}</Badge>
+          <h3 className="text-lg font-bold text-content sm:text-xl">{t("mission.ai.title")}</h3>
           {analysis?.cached && <Badge variant="default">{t("mission.ai.cachedBadge")}</Badge>}
         </div>
 
@@ -202,19 +202,12 @@ export function AiViabilityPanel({
               variant="secondary"
               onClick={() => void handleGenerate(true)}
             >
-              <Pictogram name="replay" className="h-4 w-4" />
               <span>{t("mission.ai.regenerateButton")}</span>
             </Button>
           )}
         </div>
       </div>
 
-      {/* Disabled notice */}
-      {!aiEnabled && !analysis && (
-        <p className="ckepi-liquid rounded-2xl p-3 text-xs text-content-muted">
-          {t("mission.ai.notConfiguredNote")}
-        </p>
-      )}
 
       {/* Initial CTA */}
       {aiEnabled && !analysis && !isLoading && !errorKey && (
@@ -227,7 +220,6 @@ export function AiViabilityPanel({
             className="shrink-0"
             onClick={() => void handleGenerate(false)}
           >
-            <Pictogram name="research" className="h-4 w-4" />
             <span>{t("mission.ai.generateButton")}</span>
           </Button>
         </div>
@@ -237,7 +229,6 @@ export function AiViabilityPanel({
       {isLoading && (
         <div aria-live="polite" aria-busy="true" className="space-y-3">
           <p className="flex items-center gap-2 text-xs font-medium text-accent">
-            <Pictogram name="replay" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
             <span>{t("mission.ai.generatingButton")}</span>
           </p>
           <Skeleton className="h-16 w-full" />
@@ -255,11 +246,9 @@ export function AiViabilityPanel({
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-break/40 bg-status-break/10 p-3 text-xs text-status-break"
         >
           <div className="flex items-center gap-2">
-            <Pictogram name="notSimilar" className="h-4 w-4 shrink-0" />
             <span>{t(errorKey)}</span>
           </div>
           <Button variant="secondary" onClick={() => void handleGenerate(false)}>
-            <Pictogram name="replay" className="h-4 w-4" />
             <span>{t("mission.ai.retryButton")}</span>
           </Button>
         </div>
@@ -269,7 +258,7 @@ export function AiViabilityPanel({
       {analysis && !isLoading && (
         <div className="space-y-4">
           {/* Executive Synthesis & Viability Assessment */}
-          <div className="rounded-2xl border border-accent/30 bg-accent/5 p-3.5 space-y-2">
+          <div className="border-l-2 border-accent/60 pl-4 space-y-2">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-accent">
               {t("mission.ai.executiveTitle")}
             </h4>
@@ -284,7 +273,6 @@ export function AiViabilityPanel({
           {/* Uncertainty & H3 Spatial Scale */}
           <div className="ckepi-liquid rounded-2xl p-3.5 space-y-1.5">
             <h4 className="flex items-center gap-1.5 text-xs font-semibold text-content">
-              <Pictogram name="globe" className="h-4 w-4 text-accent" />
               <span>{t("mission.ai.scaleConfidenceTitle")}</span>
             </h4>
             <p className="text-xs leading-relaxed text-content-muted">
@@ -294,9 +282,8 @@ export function AiViabilityPanel({
 
           {/* Strengths vs Physical Gaps */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-2xl border border-status-valid/50 bg-status-valid/10 p-3.5 space-y-2.5">
+            <div className="border-l-2 border-status-valid/70 pl-4 space-y-2.5">
               <h4 className="flex items-center gap-1.5 text-xs font-semibold text-status-valid">
-                <Pictogram name="check" className="h-4 w-4 shrink-0" />
                 <span>{t("mission.ai.strengthsTitle")}</span>
               </h4>
               <ul className="space-y-2.5">
@@ -318,9 +305,8 @@ export function AiViabilityPanel({
               </ul>
             </div>
 
-            <div className="rounded-2xl border border-status-warn/50 bg-status-warn/10 p-3.5 space-y-2.5">
+            <div className="border-l-2 border-status-warn/70 pl-4 space-y-2.5">
               <h4 className="flex items-center gap-1.5 text-xs font-semibold text-status-warn">
-                <Pictogram name="notSimilar" className="h-4 w-4 shrink-0" />
                 <span>{t("mission.ai.limitationsTitle")}</span>
               </h4>
               <ul className="space-y-2.5">
@@ -345,9 +331,8 @@ export function AiViabilityPanel({
 
           {/* Breakage Mitigation Plan */}
           {analysis.breakage_mitigation_plan.length > 0 && (
-            <div className="rounded-2xl border border-status-break/40 bg-status-break/5 p-3.5 space-y-2.5">
+            <div className="border-l-2 border-status-break/60 pl-4 space-y-2.5">
               <h4 className="flex items-center gap-1.5 text-xs font-semibold text-status-break">
-                <Pictogram name="tune" className="h-4 w-4 shrink-0" />
                 <span>{t("mission.ai.mitigationsTitle")}</span>
               </h4>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
@@ -379,7 +364,6 @@ export function AiViabilityPanel({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="ckepi-liquid rounded-2xl p-3.5 space-y-2">
               <h4 className="flex items-center gap-1.5 text-xs font-semibold text-content">
-                <Pictogram name="decide" className="h-4 w-4 shrink-0 text-accent" />
                 <span>{t("mission.ai.considerationsTitle")}</span>
               </h4>
               <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-content-muted">
@@ -391,7 +375,6 @@ export function AiViabilityPanel({
 
             <div className="ckepi-liquid rounded-2xl p-3.5 space-y-2">
               <h4 className="flex items-center gap-1.5 text-xs font-semibold text-content">
-                <Pictogram name="research" className="h-4 w-4 shrink-0 text-accent" />
                 <span>{t("mission.ai.nextStepsTitle")}</span>
               </h4>
               <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-content-muted">
@@ -407,6 +390,6 @@ export function AiViabilityPanel({
           </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }

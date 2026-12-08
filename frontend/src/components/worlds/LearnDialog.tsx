@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getJezeroComparison } from "../../api/localData";
+import { useSpeech } from "../../hooks/useSpeech";
 import { formatNumber } from "../../i18n";
 import type { PlanetarySite, SiteComparisonResponse } from "../../types/analog";
 import { CopernicusNotice } from "../ui/CopernicusNotice";
@@ -36,14 +37,13 @@ interface LearnDialogProps {
 }
 
 export function LearnDialog({ world, sites, onClose }: LearnDialogProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const reduceMotion = Boolean(useReducedMotion());
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
-  const [speaking, setSpeaking] = useState(false);
+  const { available: canSpeak, speaking, problem: voiceProblem, speak: speakText, stop: stopSpeech } = useSpeech();
   const [crossing, setCrossing] = useState<SiteComparisonResponse | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
 
   // Real comparison Jezero ↔ Antofagasta (cached on the backend, answers in < 0.5 s).
   useEffect(() => {
@@ -62,15 +62,14 @@ export function LearnDialog({ world, sites, onClose }: LearnDialogProps) {
     const id = window.setTimeout(() => panelRef.current?.focus(), 30);
     return () => {
       window.clearTimeout(id);
-      if (canSpeak) window.speechSynthesis.cancel();
+      stopSpeech();
       previous?.focus();
     };
-  }, [world, canSpeak]);
+  }, [world, stopSpeech]);
 
   useEffect(() => {
-    if (canSpeak) window.speechSynthesis.cancel();
-    setSpeaking(false);
-  }, [step, canSpeak]);
+    stopSpeech();
+  }, [step, stopSpeech]);
 
   const steps = world ? STEPS[world] : [];
   const key = world ? `learn.${world}.${steps[step]}` : "";
@@ -81,19 +80,11 @@ export function LearnDialog({ world, sites, onClose }: LearnDialogProps) {
   };
 
   const speak = () => {
-    if (!canSpeak) return;
     if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
+      stopSpeech();
       return;
     }
-    const u = new SpeechSynthesisUtterance(`${t(`${key}.title`)}. ${t(`${key}.text`)}`);
-    const lang = i18n.language.slice(0, 2);
-    u.lang = lang === "pt" ? "pt-BR" : lang === "en" ? "en-US" : "es-CL";
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    window.speechSynthesis.speak(u);
-    setSpeaking(true);
+    speakText(`${t(`${key}.title`)}. ${t(`${key}.text`)}`);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -160,11 +151,18 @@ export function LearnDialog({ world, sites, onClose }: LearnDialogProps) {
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-5 py-3">
-              {canSpeak ? (
-                <button type="button" onClick={speak} aria-pressed={speaking} className="ckepi-cardboard min-h-11 rounded-full px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                  {speaking ? t("story.stopListening") : t("story.listen")}
-                </button>
-              ) : <span />}
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                {canSpeak && (
+                  <button type="button" onClick={speak} aria-pressed={speaking} className="ckepi-cardboard min-h-11 rounded-full px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                    {speaking ? t("story.stopListening") : t("story.listen")}
+                  </button>
+                )}
+                {voiceProblem && (
+                  <p role="status" className="max-w-[16rem] text-xs leading-snug text-content-muted">
+                    {t("expedition.noVoice")}
+                  </p>
+                )}
+              </div>
               <div className="flex gap-2">
                 <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="min-h-11 rounded-full border border-border-subtle px-4 text-sm font-semibold text-content disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   {t("crossing.back")}

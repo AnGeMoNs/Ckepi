@@ -5,6 +5,7 @@ import { AppBackdrop } from "./components/ui/AppBackdrop";
 import { HomePage } from "./pages/HomePage";
 import { IntroStoryPage } from "./pages/IntroStoryPage";
 import type { ReadingMode, ThemeMode } from "./types/analog";
+import { savePreference } from "./utils/localPreferences";
 
 // The software loads only after the intro, so the home stays light.
 const Header = lazy(() =>
@@ -15,6 +16,9 @@ const ExplorerPage = lazy(() =>
 );
 const LearnDialog = lazy(() =>
   import("./components/worlds/LearnDialog").then((m) => ({ default: m.LearnDialog }))
+);
+const SiteFooter = lazy(() =>
+  import("./components/layout/SiteFooter").then((m) => ({ default: m.SiteFooter }))
 );
 
 type View = "home" | "story" | "app";
@@ -27,8 +31,8 @@ function viewFromLocation(): View {
   return ["view", "site", "tab", "profile", "mode"].some((key) => params.has(key)) ? "app" : "home";
 }
 
-const THEME_STORAGE_KEY = "ckepi-theme";
-const MODE_STORAGE_KEY = "ckepi-reading-mode";
+const THEME_STORAGE_KEY = "ckepi-theme" as const;
+const MODE_STORAGE_KEY = "ckepi-reading-mode" as const;
 
 function parseModeParam(raw: string | null): ReadingMode | null {
   if (!raw) return null;
@@ -82,11 +86,7 @@ export default function App() {
 
   const handleChangeReadingMode = (nextMode: ReadingMode) => {
     setReadingMode(nextMode);
-    try {
-      window.localStorage.setItem(MODE_STORAGE_KEY, nextMode);
-    } catch {
-      // Ignore storage access errors
-    }
+    savePreference(MODE_STORAGE_KEY, nextMode);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.set("mode", nextMode === "explorer" ? "student" : "science");
@@ -109,11 +109,7 @@ export default function App() {
     const targetMode = overrideMode ?? readingMode;
     if (overrideMode) {
       setReadingMode(overrideMode);
-      try {
-        window.localStorage.setItem(MODE_STORAGE_KEY, overrideMode);
-      } catch {
-        // Ignore storage access errors
-      }
+      savePreference(MODE_STORAGE_KEY, overrideMode);
     }
     const url = new URL(window.location.href);
     url.searchParams.set("view", next === "story" ? "intro" : "app");
@@ -130,12 +126,14 @@ export default function App() {
     } else {
       root.classList.remove("dark");
     }
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Ignore storage access errors
-    }
   }, [theme]);
+
+  // Stored only when the person flips the switch: nothing is written on a first visit.
+  const toggleTheme = () => {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    savePreference(THEME_STORAGE_KEY, next);
+  };
 
   useEffect(() => {
     document.documentElement.lang = i18n.language.slice(0, 2) || "es";
@@ -160,7 +158,7 @@ export default function App() {
       <Suspense fallback={<div className="min-h-screen bg-ckepi-space" aria-busy="true" />}>
         <Header
           theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+          onToggleTheme={toggleTheme}
           readingMode={readingMode}
           onChangeReadingMode={handleChangeReadingMode}
           onOpenSteamModal={() => setShowSteamModal(true)}
@@ -170,6 +168,7 @@ export default function App() {
           readingMode={readingMode}
           onChangeReadingMode={handleChangeReadingMode}
         />
+        <SiteFooter />
         {showSteamModal && (
           <LearnDialog
             world="mars"
